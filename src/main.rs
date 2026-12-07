@@ -1,0 +1,180 @@
+mod ast;
+mod builtins;
+mod interp;
+mod lexer;
+mod parser;
+mod value;
+
+use ast::Expr;
+use interp::Interp;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime};
+use value::Value;
+
+const USAGE: &str = "usage: sleigh <file.slg> [input.txt] [--watch] [--test]
+
+Runs every `test`, then `main(input)` if all pass.
+Input defaults to input.txt next to the source file.";
+
+struct Opts {
+    file: PathBuf,
+    input: Option<PathBuf>,
+    watch: bool,
+    test_only: bool,
+}
+
+fn main() {
+    let mut file = None;
+    let mut input = None;
+    let (mut watch, mut test_only) = (false, false);
+    for a in std::env::args().skip(1) {
+        match a.as_str() {
+            "--watch" | "-w" => watch = true,
+            "--test" | "-t" => test_only = true,
+            "-h" | "--help" => {
+                println!("{}", USAGE);
+                return;
+            }
+            _ if file.is_none() => file = Some(PathBuf::from(a)),
+            _ => input = Some(PathBuf::from(a)),
+        }
+    }
+    let Some(file) = file else {
+        eprintln!("{}", USAGE);
+        std::process::exit(2);
+    };
+    let opts = Opts { file, input, watch, test_only };
+    // tree-walking recursion is deep: run on a thread with a big stack
+    let child = std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(move || {
+            if opts.watch {
+                watch_loop(&opts)
+            } else {
+                run(&opts)
+            }
+        })
+        .unwrap();
+    let ok = child.join().unwrap_or(false);
+    std::process::exit(if ok { 0 } else { 1 });
+}
+
+fn input_path(o: &Opts) -> PathBuf {
+    o.input.clone().unwrap_or_else(|| o.file.parent().unwrap_or(Path::new(".")).join("input.txt"))
+}
+
+fn mtime(p: &Path) -> Option<SystemTime> {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok()
+}
+
+fn watch_loop(o: &Opts) -> bool {
+    let inp = input_path(o);
+    let mut last = (None, None);
+    loop {
+        let now = (mtime(&o.file), mtime(&inp));
+        if now != last {
+            last = now;
+            print!("\x1b[2J\x1b[H");
+            run(o);
+            println!("\n\x1b[2m— watching {} (ctrl-c to quit)\x1b[0m", o.file.display());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn run(o: &Opts) -> bool {
+    let t0 = Instant::now();
+    let src = match std::fs::read_to_string(&o.file) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cannot read {}: {}", o.file.display(), e);
+            return false;
+        }
+    };
+    let lines: Vec<&str> = src.lines().collect();
+    let name = o.file.display().to_string();
+
+    let items = match lexer::lex(&src).and_then(|t| parser::Parser::new(t).program()) {
+        Ok(i) => i,
+        Err(e) => {
+            println!("\x1b[31merror\x1b[0m {}:{}", name, e);
+            return false;
+        }
+    };
+    let mut it = Interp::new();
+    if let Err(e) = it.load(items) {
+        println!("\x1b[31merror\x1b[0m {}: {}", name, e);
+        return false;
+    }
+
+    // ---- tests ----
+    let tests = std::mem::take(&mut it.tests);
+    let mut failed = 0;
+    for (tname, body, line) in &tests {
+        let label = tname.clone().unwrap_or_else(|| lines.get(line - 1).unwrap_or(&"").trim().to_string());
+        match run_test(&it, body) {
+            Ok(None) => println!("\x1b[32m✓\x1b[0m {}", label),
+            Ok(Some(why)) => {
+                failed += 1;
+                println!("\x1b[31m✗\x1b[0m {}\n    line {}: {}", label, line, why);
+            }
+            Err(e) => {
+                failed += 1;
+                println!("\x1b[31m✗\x1b[0m {}\n    {}", label, e);
+            }
+        }
+    }
+    if failed > 0 {
+        println!("\n{} of {} tests failed — not running main", failed, tests.len());
+        return false;
+    }
+    if o.test_only {
+        return true;
+    }
+
+    // ---- main ----
+    if !it.fns.contains_key("main") {
+        if tests.is_empty() {
+            println!("nothing to run: no tests and no `fn main(input)`");
+        }
+        return true;
+    }
+    let inp = input_path(o);
+    let input = match std::fs::read_to_string(&inp) {
+        Ok(s) => s.trim_end_matches('\n').to_string(),
+        Err(_) => {
+            println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
+            return true;
+        }
+    };
+    match it.call_named("main", vec![Value::str(&input)], &it.globals) {
+        Ok(v) => {
+            println!("\n{}", v);
+            println!("\x1b[2m{:.1?}\x1b[0m", t0.elapsed());
+            true
+        }
+        Err(e) => {
+            println!("\x1b[31merror\x1b[0m in main: {}", e);
+            false
+        }
+    }
+}
+
+/// Ok(None) = pass, Ok(Some(reason)) = fail
+fn run_test(it: &Interp, body: &Expr) -> Result<Option<String>, String> {
+    let g = &it.globals;
+    if let Expr::BinOp { op, l, r, .. } = body {
+        if op == "==" {
+            let lv = it.eval(l, g)?;
+            let rv = it.eval(r, g)?;
+            let eq = it.binop("==", lv.clone(), rv.clone())?;
+            return Ok(if it.truthy(&eq)? { None } else { Some(format!("got {:?}, expected {:?}", lv, rv)) });
+        }
+    }
+    let v = it.eval(body, g)?;
+    Ok(match v {
+        Value::Bool(true) | Value::Unit => None,
+        Value::Bool(false) => Some("was false".into()),
+        v => Some(format!("test must be a bool, got {:?}", v)),
+    })
+}

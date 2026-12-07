@@ -1,0 +1,42 @@
+# a tour of what the PoC runs
+
+# positional captures, bound after ':'
+fn move(line) = match line {
+  case "up{\d+}": steps   => -steps
+  case "down{\d+}": steps => steps
+  case "{dir:word} {n}" if n > 100 => 0
+  case "{dir:word} {n}" => n
+}
+test move("up5") == -5
+test move("forward 7") == 7
+test move("forward 700") == 0
+
+# value overloads + memo
+memo fn fib(0) = 0
+memo fn fib(1) = 1
+memo fn fib(n: int) = fib(n - 1) + fib(n - 2)
+test fib(150) == 9969216677189303386214405760200
+
+# labeled fns, partial application with _
+fn wrap(n) mod(m) = ((n % m) + m) % m
+test [-3, 4, 12] |> map(wrap(_) mod(5)) == [2, 4, 2]
+test [1, 2, 3] |> map(_ * 10) == [10, 20, 30]
+
+# trailing blocks, it, fold
+test [1, 2, 3, 4] |> filter { it % 2 == 0 } |> sum == 6
+test [1, 2, 3] |> fold(_) from(0) { acc, x => acc + x * x } == 14
+
+# literals
+test #[1, 2, 2, 3] == #[3, 2, 1]
+test ["a": 1, "b": 2]["b"] == 2
+test [k: k * k for k in 1..3] == [1: 1, 2: 4, 3: 9]
+test 5 in 1..<10
+
+# cycle skipping: a 3-cycle stepped a billion times
+test iterate(0) { (it + 1) % 3 } |> nth(1e9) == 1
+
+# unary + binary operator overloads on your own types
+type V = V(int, int)
+fn V(a, b) + V(c, d) = V(a + c, b + d)
+fn -V(a, b) = V(-a, -b)
+test V(1, 2) + -V(3, 1) == V(-2, 1)

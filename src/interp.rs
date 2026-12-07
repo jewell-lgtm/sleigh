@@ -1,0 +1,678 @@
+use crate::ast::*;
+use crate::value::*;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::{Signed, ToPrimitive, Zero};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+
+pub type R<T> = Result<T, String>;
+
+pub struct FnDef {
+    pub clauses: Vec<FnClause>,
+    pub memo: Option<RefCell<BTreeMap<Vec<Value>, Value>>>,
+}
+
+pub struct Interp {
+    pub fns: HashMap<String, FnDef>,
+    pub ctors: HashMap<String, usize>,
+    pub types: HashMap<String, Vec<String>>,
+    pub globals: Env,
+    pub tests: Vec<(Option<String>, Expr, usize)>,
+}
+
+pub fn int(i: i64) -> Value {
+    Value::Int(BigInt::from(i))
+}
+
+fn spec(p: &Pat) -> u32 {
+    match p {
+        Pat::Wild | Pat::Var(_) => 0,
+        Pat::Typed(..) => 1,
+        Pat::List(..) | Pat::Tuple(_) => 2,
+        Pat::Ctor(_, args) => 3 + args.iter().map(spec).sum::<u32>(),
+        Pat::StrPat(_) => 3,
+        Pat::Int(_) | Pat::Str(_) | Pat::Char(_) => 5,
+    }
+}
+
+fn with_line(line: usize, e: String) -> String {
+    if e.starts_with("line ") || line == 0 {
+        e
+    } else {
+        format!("line {}: {}", line, e)
+    }
+}
+
+impl Interp {
+    pub fn new() -> Self {
+        Interp {
+            fns: HashMap::new(),
+            ctors: HashMap::new(),
+            types: HashMap::new(),
+            globals: Env::root(),
+            tests: Vec::new(),
+        }
+    }
+
+    pub fn load(&mut self, items: Vec<Item>) -> R<()> {
+        let mut stmts = Vec::new();
+        for it in items {
+            match it {
+                Item::Type { name, variants } => {
+                    self.types.insert(name, variants.iter().map(|(n, _)| n.clone()).collect());
+                    for (n, a) in variants {
+                        self.ctors.insert(n, a);
+                    }
+                }
+                Item::Fn { name, memo, clause } => {
+                    let d = self.fns.entry(name).or_insert(FnDef { clauses: vec![], memo: None });
+                    if memo {
+                        d.memo = Some(RefCell::new(BTreeMap::new()));
+                    }
+                    d.clauses.push(clause);
+                }
+                Item::Test { name, body, line } => self.tests.push((name, body, line)),
+                Item::Stmt(s) => stmts.push(s),
+            }
+        }
+        // most specific overload first (stable: source order breaks ties)
+        for d in self.fns.values_mut() {
+            d.clauses.sort_by_key(|c| std::cmp::Reverse(c.params.iter().map(spec).sum::<u32>() + c.guard.is_some() as u32));
+        }
+        let g = self.globals.clone();
+        for s in stmts {
+            self.exec(&s, &g)?;
+        }
+        Ok(())
+    }
+
+    // ---------- statements ----------
+
+    fn exec(&self, s: &Stmt, env: &Env) -> R<Value> {
+        match s {
+            Stmt::Let(p, e) => {
+                let v = self.eval(e, env)?;
+                let mut b = Vec::new();
+                if !self.match_pat(p, &v, &mut b)? {
+                    return Err(format!("pattern did not match {:?}", v));
+                }
+                for (k, v) in b {
+                    env.set(&k, v);
+                }
+                Ok(Value::Unit)
+            }
+            Stmt::Expr(e) => self.eval(e, env),
+        }
+    }
+
+    // ---------- expressions ----------
+
+    pub fn eval(&self, e: &Expr, env: &Env) -> R<Value> {
+        Ok(match e {
+            Expr::Int(i) => Value::Int(i.clone()),
+            Expr::Str(s) => Value::str(s),
+            Expr::Char(c) => Value::Char(*c),
+            Expr::Bool(b) => Value::Bool(*b),
+            Expr::Placeholder => return Err("'_' used outside a call argument".into()),
+            Expr::It => self.lookup("it", env, 0)?,
+            Expr::Var(n, line) => self.lookup(n, env, *line)?,
+            Expr::List(xs) => Value::list(xs.iter().map(|x| self.eval(x, env)).collect::<R<_>>()?),
+            Expr::Tuple(xs) => {
+                if xs.is_empty() {
+                    Value::Unit
+                } else {
+                    Value::Tuple(Rc::new(xs.iter().map(|x| self.eval(x, env)).collect::<R<_>>()?))
+                }
+            }
+            Expr::Set(xs) => Value::Set(Rc::new(xs.iter().map(|x| self.eval(x, env)).collect::<R<_>>()?)),
+            Expr::Map(kvs) => {
+                let mut m = BTreeMap::new();
+                for (k, v) in kvs {
+                    m.insert(self.eval(k, env)?, self.eval(v, env)?);
+                }
+                Value::Map(Rc::new(m))
+            }
+            Expr::Comp { kind, body, val, clauses } => {
+                let mut out = Vec::new();
+                self.comp(clauses, 0, body, val.as_deref(), env, &mut out)?;
+                match kind {
+                    CompKind::List => Value::list(out.into_iter().map(|(k, _)| k).collect()),
+                    CompKind::Set => Value::Set(Rc::new(out.into_iter().map(|(k, _)| k).collect())),
+                    CompKind::Map => Value::Map(Rc::new(out.into_iter().map(|(k, v)| (k, v.unwrap())).collect())),
+                }
+            }
+            Expr::Range { lo, hi, inclusive } => {
+                let lo = self.eval_int(lo, env)?;
+                let hi = match hi {
+                    Some(h) => {
+                        let h = self.eval_int(h, env)?;
+                        Some(if *inclusive { h + 1 } else { h })
+                    }
+                    None => None,
+                };
+                Value::Range(lo, hi)
+            }
+            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone() })),
+            Expr::Call { name, args, line } => {
+                let args = args.iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
+                self.call_named(name, args, env).map_err(|e| with_line(*line, e))?
+            }
+            Expr::Apply { f, args, line } => {
+                let f = self.eval(f, env)?;
+                let args = args.iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
+                self.apply(&f, args).map_err(|e| with_line(*line, e))?
+            }
+            Expr::Pipe { l, r, line } => {
+                let lv = self.eval(l, env)?;
+                match &**r {
+                    Expr::Call { name, args, .. } => {
+                        let mut a = vec![lv];
+                        for x in args {
+                            a.push(self.eval(x, env)?);
+                        }
+                        self.call_named(name, a, env).map_err(|e| with_line(*line, e))?
+                    }
+                    Expr::Var(name, _) if env.get(name).is_none() => {
+                        self.call_named(name, vec![lv], env).map_err(|e| with_line(*line, e))?
+                    }
+                    other => {
+                        let f = self.eval(other, env)?;
+                        self.apply(&f, vec![lv]).map_err(|e| with_line(*line, e))?
+                    }
+                }
+            }
+            Expr::BinOp { op, l, r, line } => {
+                if op == "&&" || op == "||" {
+                    let lv = self.truthy(&self.eval(l, env)?)?;
+                    if (op == "&&") != lv {
+                        return Ok(Value::Bool(lv));
+                    }
+                    return Ok(Value::Bool(self.truthy(&self.eval(r, env)?)?));
+                }
+                let lv = self.eval(l, env)?;
+                let rv = self.eval(r, env)?;
+                self.binop(op, lv, rv).map_err(|e| with_line(*line, e))?
+            }
+            Expr::Unary { op, e, line } => {
+                let v = self.eval(e, env)?;
+                let key = format!("unop:{}", op);
+                if self.fns.contains_key(&key) {
+                    if let Some(r) = self.try_dispatch(&key, &[v.clone()])? {
+                        return Ok(r);
+                    }
+                }
+                match (op.as_str(), v) {
+                    ("-", Value::Int(i)) => Value::Int(-i),
+                    ("!", Value::Bool(b)) => Value::Bool(!b),
+                    (op, v) => return Err(with_line(*line, format!("no unary {} for {}", op, v.type_name()))),
+                }
+            }
+            Expr::Index { e, idx, line } => {
+                let v = self.eval(e, env)?;
+                let i = self.eval(idx, env)?;
+                self.index(&v, &i).map_err(|e| with_line(*line, e))?
+            }
+            Expr::If { cond, then, els } => {
+                if self.truthy(&self.eval(cond, env)?)? {
+                    self.eval(then, env)?
+                } else if let Some(e) = els {
+                    self.eval(e, env)?
+                } else {
+                    Value::Unit
+                }
+            }
+            Expr::Match { subject, arms, line } => {
+                let v = self.eval(subject, env)?;
+                for arm in arms.iter() {
+                    for p in &arm.pats {
+                        let mut b = Vec::new();
+                        if !self.match_pat(p, &v, &mut b)? {
+                            continue;
+                        }
+                        let scope = env.child();
+                        let mut pos = 0;
+                        for (k, val) in b {
+                            if k.starts_with('$') {
+                                if let Some(n) = arm.binds.get(pos) {
+                                    scope.set(n, val);
+                                }
+                                pos += 1;
+                            } else {
+                                scope.set(&k, val);
+                            }
+                        }
+                        if let Some(g) = &arm.guard {
+                            if !self.truthy(&self.eval(g, &scope)?)? {
+                                continue;
+                            }
+                        }
+                        return self.eval(&arm.body, &scope);
+                    }
+                }
+                return Err(with_line(*line, format!("no case matches {:?}", v)));
+            }
+            Expr::Block(stmts) => {
+                let scope = env.child();
+                let mut last = Value::Unit;
+                for s in stmts {
+                    last = self.exec(s, &scope)?;
+                }
+                last
+            }
+        })
+    }
+
+    fn comp(
+        &self,
+        cs: &[Clause],
+        i: usize,
+        body: &Expr,
+        val: Option<&Expr>,
+        env: &Env,
+        out: &mut Vec<(Value, Option<Value>)>,
+    ) -> R<()> {
+        if i == cs.len() {
+            let k = self.eval(body, env)?;
+            let v = match val {
+                Some(v) => Some(self.eval(v, env)?),
+                None => None,
+            };
+            out.push((k, v));
+            return Ok(());
+        }
+        match &cs[i] {
+            Clause::If(c) => {
+                if self.truthy(&self.eval(c, env)?)? {
+                    self.comp(cs, i + 1, body, val, env, out)?;
+                }
+            }
+            Clause::For(p, e) => {
+                let it = self.eval(e, env)?;
+                for x in self.iter(&it)? {
+                    let scope = env.child();
+                    let mut b = Vec::new();
+                    if self.match_pat(p, &x, &mut b)? {
+                        for (k, v) in b {
+                            scope.set(&k, v);
+                        }
+                        self.comp(cs, i + 1, body, val, &scope, out)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn eval_int(&self, e: &Expr, env: &Env) -> R<BigInt> {
+        match self.eval(e, env)? {
+            Value::Int(i) => Ok(i),
+            v => Err(format!("expected int, got {}", v.type_name())),
+        }
+    }
+
+    pub fn truthy(&self, v: &Value) -> R<bool> {
+        match v {
+            Value::Bool(b) => Ok(*b),
+            v => Err(format!("expected bool, got {:?}", v)),
+        }
+    }
+
+    fn lookup(&self, n: &str, env: &Env, line: usize) -> R<Value> {
+        if let Some(v) = env.get(n) {
+            return Ok(v);
+        }
+        if let Some(&a) = self.ctors.get(n) {
+            return Ok(if a == 0 { Value::Variant(Rc::from(n), Rc::new(vec![])) } else { Value::Func(Rc::from(n)) });
+        }
+        if self.fns.contains_key(n) || crate::builtins::exists(n) {
+            return Ok(Value::Func(Rc::from(n)));
+        }
+        Err(with_line(line, format!("unknown name '{}'", n)))
+    }
+
+    // ---------- calls ----------
+
+    pub fn call_named(&self, name: &str, args: Vec<Value>, env: &Env) -> R<Value> {
+        if let Some(v) = env.get(name) {
+            return self.apply(&v, args);
+        }
+        self.call_global(name, args)
+    }
+
+    fn call_global(&self, name: &str, args: Vec<Value>) -> R<Value> {
+        if self.fns.contains_key(name) {
+            return match self.try_dispatch(name, &args)? {
+                Some(v) => Ok(v),
+                None => Err(format!(
+                    "no overload of '{}' matches ({})",
+                    name.replace(':', " "),
+                    args.iter().map(|a| format!("{:?}", a)).collect::<Vec<_>>().join(", ")
+                )),
+            };
+        }
+        if let Some(&a) = self.ctors.get(name) {
+            if args.len() != a {
+                return Err(format!("{} takes {} values, got {}", name, a, args.len()));
+            }
+            return Ok(Value::Variant(Rc::from(name), Rc::new(args)));
+        }
+        crate::builtins::call(self, name, args)
+    }
+
+    /// Ok(None) if no clause matched.
+    pub fn try_dispatch(&self, name: &str, args: &[Value]) -> R<Option<Value>> {
+        let d = &self.fns[name];
+        if let Some(m) = &d.memo {
+            if let Some(v) = m.borrow().get(args) {
+                return Ok(Some(v.clone()));
+            }
+        }
+        for c in &d.clauses {
+            if c.params.len() != args.len() {
+                continue;
+            }
+            let mut b = Vec::new();
+            let mut ok = true;
+            for (p, a) in c.params.iter().zip(args) {
+                if !self.match_pat(p, a, &mut b)? {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                continue;
+            }
+            let scope = self.globals.child();
+            for (k, v) in b {
+                scope.set(&k, v);
+            }
+            if let Some(g) = &c.guard {
+                if !self.truthy(&self.eval(g, &scope)?)? {
+                    continue;
+                }
+            }
+            let r = self.eval(&c.body, &scope)?;
+            if let Some(m) = &d.memo {
+                m.borrow_mut().insert(args.to_vec(), r.clone());
+            }
+            return Ok(Some(r));
+        }
+        Ok(None)
+    }
+
+    pub fn apply(&self, f: &Value, args: Vec<Value>) -> R<Value> {
+        match f {
+            Value::Closure(c) => {
+                let scope = c.env.child();
+                let ps = &c.lambda.params;
+                if ps.is_empty() {
+                    match args.len() {
+                        0 => {}
+                        1 => scope.set("it", args.into_iter().next().unwrap()),
+                        n => return Err(format!("block uses 'it' but got {} arguments", n)),
+                    }
+                } else {
+                    // a single tuple argument may be spread over several params
+                    let args = if ps.len() > 1 && args.len() == 1 {
+                        match &args[0] {
+                            Value::Tuple(t) if t.len() == ps.len() => t.to_vec(),
+                            _ => args,
+                        }
+                    } else {
+                        args
+                    };
+                    if ps.len() != args.len() {
+                        return Err(format!("block takes {} arguments, got {}", ps.len(), args.len()));
+                    }
+                    let mut b = Vec::new();
+                    for (p, a) in ps.iter().zip(&args) {
+                        if !self.match_pat(p, a, &mut b)? {
+                            return Err(format!("block argument {:?} does not match its pattern", a));
+                        }
+                    }
+                    for (k, v) in b {
+                        scope.set(&k, v);
+                    }
+                }
+                self.eval(&c.lambda.body, &scope)
+            }
+            Value::Func(n) => self.call_global(n, args),
+            Value::Map(m) if args.len() == 1 => {
+                m.get(&args[0]).cloned().ok_or_else(|| format!("key {:?} not in map", args[0]))
+            }
+            Value::Set(s) if args.len() == 1 => Ok(Value::Bool(s.contains(&args[0]))),
+            v => Err(format!("{:?} is not callable", v)),
+        }
+    }
+
+    // ---------- operators ----------
+
+    pub fn binop(&self, op: &str, l: Value, r: Value) -> R<Value> {
+        let key = format!("op:{}", op);
+        if self.fns.contains_key(&key) {
+            if let Some(v) = self.try_dispatch(&key, &[l.clone(), r.clone()])? {
+                return Ok(v);
+            }
+        }
+        use Value::*;
+        Ok(match (op, l, r) {
+            ("==", a, b) => Bool(a == b),
+            ("!=", a, b) => Bool(a != b),
+            ("<", a, b) => Bool(a < b),
+            (">", a, b) => Bool(a > b),
+            ("<=", a, b) => Bool(a <= b),
+            (">=", a, b) => Bool(a >= b),
+            ("in", x, coll) => Bool(match &coll {
+                Set(s) => s.contains(&x),
+                Map(m) => m.contains_key(&x),
+                List(l) | Tuple(l) => l.contains(&x),
+                Str(s) => match &x {
+                    Str(sub) => s.contains(&**sub),
+                    Char(c) => s.contains(*c),
+                    _ => false,
+                },
+                Range(lo, hi) => match &x {
+                    Int(i) => i >= lo && hi.as_ref().map_or(true, |h| i < h),
+                    _ => false,
+                },
+                _ => return Err(format!("'in' not supported for {}", coll.type_name())),
+            }),
+            ("+", Int(a), Int(b)) => Int(a + b),
+            ("-", Int(a), Int(b)) => Int(a - b),
+            ("*", Int(a), Int(b)) => Int(a * b),
+            ("//", Int(a), Int(b)) => {
+                if b.is_zero() {
+                    return Err("division by zero".into());
+                }
+                Int(a.div_floor(&b))
+            }
+            ("%", Int(a), Int(b)) => {
+                if b.is_zero() {
+                    return Err("modulo by zero".into());
+                }
+                Int(a.mod_floor(&b))
+            }
+            ("/", Int(a), Int(b)) => {
+                if b.is_zero() {
+                    return Err("division by zero".into());
+                }
+                if (&a % &b).is_zero() {
+                    Int(a / b)
+                } else {
+                    return Err(format!("{}/{} is a fraction — fractions aren't in the PoC yet (use //)", a, b));
+                }
+            }
+            ("+", Str(a), Str(b)) => Value::str(&format!("{}{}", a, b)),
+            ("+", Str(a), Char(b)) => Value::str(&format!("{}{}", a, b)),
+            ("*", Str(a), Int(n)) => Value::str(&a.repeat(n.to_usize().unwrap_or(0))),
+            ("+", List(a), List(b)) => {
+                let mut v = (*a).clone();
+                v.extend(b.iter().cloned());
+                Value::list(v)
+            }
+            ("+", Set(a), Set(b)) | ("|", Set(a), Set(b)) => Set(Rc::new(a.union(&b).cloned().collect())),
+            ("-", Set(a), Set(b)) => Set(Rc::new(a.difference(&b).cloned().collect())),
+            ("&", Set(a), Set(b)) => Set(Rc::new(a.intersection(&b).cloned().collect())),
+            ("+", Map(a), Map(b)) => {
+                let mut m = (*a).clone();
+                m.extend(b.iter().map(|(k, v)| (k.clone(), v.clone())));
+                Map(Rc::new(m))
+            }
+            ("+", Tuple(a), Tuple(b)) if a.len() == b.len() => {
+                Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop("+", x.clone(), y.clone())).collect::<R<_>>()?))
+            }
+            (op, a, b) => {
+                let ov = if self.fns.contains_key(&key) { " (no overload matched)" } else { "" };
+                return Err(format!("no operator {:?} {} {:?}{}", a, op, b, ov));
+            }
+        })
+    }
+
+    fn index(&self, v: &Value, i: &Value) -> R<Value> {
+        match (v, i) {
+            (Value::List(xs), Value::Int(n)) | (Value::Tuple(xs), Value::Int(n)) => {
+                let len = xs.len() as i64;
+                let n = n.to_i64().unwrap_or(i64::MAX);
+                let k = if n < 0 { len + n } else { n };
+                if k < 0 || k >= len {
+                    return Err(format!("index {} out of bounds (len {})", n, len));
+                }
+                Ok(xs[k as usize].clone())
+            }
+            (Value::Str(s), Value::Int(n)) => {
+                let n = n.to_usize().ok_or("bad index")?;
+                s.chars().nth(n).map(Value::Char).ok_or_else(|| format!("index {} out of bounds", n))
+            }
+            (Value::Map(m), k) => m.get(k).cloned().ok_or_else(|| format!("key {:?} not in map", k)),
+            _ => Err(format!("cannot index {} with {}", v.type_name(), i.type_name())),
+        }
+    }
+
+    // ---------- iteration ----------
+
+    pub fn iter(&self, v: &Value) -> R<Vec<Value>> {
+        Ok(match v {
+            Value::List(xs) | Value::Tuple(xs) => xs.to_vec(),
+            Value::Set(s) => s.iter().cloned().collect(),
+            Value::Map(m) => m.iter().map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()]))).collect(),
+            Value::Str(s) => s.chars().map(Value::Char).collect(),
+            Value::Range(lo, Some(hi)) => {
+                let mut out = Vec::new();
+                let mut i = lo.clone();
+                while &i < hi {
+                    out.push(Value::Int(i.clone()));
+                    i += 1;
+                }
+                out
+            }
+            Value::Range(_, None) | Value::Iterate(_) => {
+                return Err("cannot materialize an infinite sequence (use nth, take or find)".into())
+            }
+            v => return Err(format!("{} is not iterable", v.type_name())),
+        })
+    }
+
+    // ---------- patterns ----------
+
+    pub fn match_pat(&self, p: &Pat, v: &Value, b: &mut Vec<(String, Value)>) -> R<bool> {
+        Ok(match p {
+            Pat::Wild => true,
+            Pat::Var(n) => {
+                b.push((n.clone(), v.clone()));
+                true
+            }
+            Pat::Typed(n, ty) => {
+                let ok = match (ty.as_str(), v) {
+                    (t, v) if t == v.type_name() => true,
+                    ("num", Value::Int(_)) => true,
+                    ("any", _) => true,
+                    (t, Value::Variant(name, _)) => {
+                        self.types.get(t).map_or(false, |vs| vs.iter().any(|x| **x == **name))
+                    }
+                    _ => false,
+                };
+                if ok {
+                    b.push((n.clone(), v.clone()));
+                }
+                ok
+            }
+            Pat::Int(i) => matches!(v, Value::Int(j) if i == j),
+            Pat::Str(s) => matches!(v, Value::Str(t) if **t == **s),
+            Pat::Char(c) => matches!(v, Value::Char(d) if c == d),
+            Pat::Ctor(n, ps) => match v {
+                Value::Variant(m, args) if **m == **n && args.len() == ps.len() => {
+                    for (p, a) in ps.iter().zip(args.iter()) {
+                        if !self.match_pat(p, a, b)? {
+                            return Ok(false);
+                        }
+                    }
+                    true
+                }
+                _ => false,
+            },
+            Pat::Tuple(ps) => match v {
+                Value::Tuple(xs) if xs.len() == ps.len() => {
+                    for (p, x) in ps.iter().zip(xs.iter()) {
+                        if !self.match_pat(p, x, b)? {
+                            return Ok(false);
+                        }
+                    }
+                    true
+                }
+                _ => false,
+            },
+            Pat::List(ps, rest) => match v {
+                Value::List(xs) if xs.len() == ps.len() || (rest.is_some() && xs.len() >= ps.len()) => {
+                    for (p, x) in ps.iter().zip(xs.iter()) {
+                        if !self.match_pat(p, x, b)? {
+                            return Ok(false);
+                        }
+                    }
+                    if let Some(r) = rest {
+                        b.push((r.clone(), Value::list(xs[ps.len()..].to_vec())));
+                    }
+                    true
+                }
+                _ => false,
+            },
+            Pat::StrPat(sp) => {
+                let s = match v {
+                    Value::Str(s) => s,
+                    _ => return Ok(false),
+                };
+                let caps = match sp.re.captures(s) {
+                    Some(c) => c,
+                    None => return Ok(false),
+                };
+                for (i, (name, conv)) in sp.caps.iter().enumerate() {
+                    let raw = caps.name(&format!("c{}", i)).map_or("", |m| m.as_str());
+                    let val = match conv {
+                        Conv::Int => Value::Int(raw.trim_start_matches('+').parse().map_err(|_| format!("bad int {:?}", raw))?),
+                        Conv::Char => Value::Char(raw.chars().next().unwrap_or(' ')),
+                        Conv::Str => Value::str(raw),
+                        Conv::Auto => match raw.trim_start_matches('+').parse::<BigInt>() {
+                            Ok(i) => Value::Int(i),
+                            Err(_) => Value::str(raw),
+                        },
+                    };
+                    let key = name.clone().unwrap_or_else(|| format!("${}", i));
+                    b.push((key, val));
+                }
+                true
+            }
+        })
+    }
+}
+
+pub fn big_to_usize(i: &BigInt) -> R<usize> {
+    if i.is_negative() {
+        return Err(format!("expected a non-negative number, got {}", i));
+    }
+    i.to_usize().ok_or_else(|| format!("number too large: {}", i))
+}
+
+pub fn set_of(v: Vec<Value>) -> Value {
+    Value::Set(Rc::new(v.into_iter().collect::<BTreeSet<_>>()))
+}

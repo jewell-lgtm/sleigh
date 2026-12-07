@@ -1,0 +1,33 @@
+# AoC 2026 day 5: Rhythmic Factory
+
+type Btn = App(int) | Mul(int) | Div(int)
+         | Rep(char, char) | Oct | Bksp
+
+fn parse(text) = text |> words |> map(match {
+  case "[{d:int}]"            => App(d)
+  case "[*{a:int}]"           => Mul(a)
+  case "[/{a:int}]"           => Div(a)
+  case "[{a:char}->{b:char}]" => Rep(a, b)
+  case "[oct]"                => Oct
+  case "[bksp]"               => Bksp
+})
+
+fn n >> App(d)    = n * 10 + d
+fn n >> Mul(a)    = n * a
+fn n >> Div(a)    = n // a
+fn n >> Rep(a, b) = int(str(n) |> replace(a) with(b))
+fn n >> Oct       = int(n |> base(8))
+fn n >> Bksp      = n // 10
+
+test 19 >> Rep('1', '9') == 99
+test 9 >> Oct == 11
+test 0 >> Bksp == 0
+
+fn main(input) {
+  btns = parse(input)
+  iterate(#[0]) { s => s + #[n >> b for n in s for b in btns] }
+    |> nth(3)
+    |> sum
+}
+
+test main("[9] [*9] [/2] [1->9] [oct] [bksp]") == 4268

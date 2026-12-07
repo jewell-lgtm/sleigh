@@ -1,0 +1,11 @@
+[package]
+name = "sleigh"
+version = "0.1.0"
+edition = "2024"
+description = "A small language for puzzle-style competitive programming"
+
+[dependencies]
+num-bigint = "0.5.1"
+num-integer = "0.1.47"
+num-traits = "0.2.19"
+regex = "1.13.2"

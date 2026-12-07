@@ -1,0 +1,361 @@
+use crate::interp::{big_to_usize, int, set_of, Interp, R};
+use crate::value::Value;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::{Signed, ToPrimitive, Zero};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+const NAMES: &[&str] = &[
+    "words", "lines", "paragraphs", "ints", "chars", "split", "trim", "join", "str", "int", "len", "sum",
+    "product", "count", "map", "filter", "fold:from", "reduce", "any", "all", "min", "max", "sort", "sortBy",
+    "reverse", "first", "last", "take", "drop", "find", "nth", "iterate", "list", "set", "keys", "values",
+    "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range",
+];
+
+pub fn exists(name: &str) -> bool {
+    NAMES.contains(&name)
+}
+
+fn want_str(v: &Value) -> R<Rc<str>> {
+    match v {
+        Value::Str(s) => Ok(s.clone()),
+        Value::Char(c) => Ok(Rc::from(c.to_string())),
+        v => Err(format!("expected str, got {:?}", v)),
+    }
+}
+
+fn want_int(v: &Value) -> R<BigInt> {
+    match v {
+        Value::Int(i) => Ok(i.clone()),
+        v => Err(format!("expected int, got {:?}", v)),
+    }
+}
+
+fn arity(name: &str, args: &[Value], n: usize) -> R<()> {
+    if args.len() != n {
+        return Err(format!("{} takes {} argument(s), got {}", name.replace(':', " "), n, args.len()));
+    }
+    Ok(())
+}
+
+pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
+    let a = &args;
+    Ok(match name {
+        "words" => {
+            arity(name, a, 1)?;
+            Value::list(want_str(&a[0])?.split_whitespace().map(Value::str).collect())
+        }
+        "lines" => {
+            arity(name, a, 1)?;
+            Value::list(want_str(&a[0])?.lines().map(Value::str).collect())
+        }
+        "paragraphs" => {
+            arity(name, a, 1)?;
+            let s = want_str(&a[0])?.replace("\r\n", "\n");
+            Value::list(s.trim().split("\n\n").map(Value::str).collect())
+        }
+        "ints" => {
+            arity(name, a, 1)?;
+            let re = regex::Regex::new(r"-?\d+").unwrap();
+            let s = want_str(&a[0])?;
+            Value::list(re.find_iter(&s).map(|m| Value::Int(m.as_str().parse().unwrap())).collect())
+        }
+        "chars" => {
+            arity(name, a, 1)?;
+            Value::list(want_str(&a[0])?.chars().map(Value::Char).collect())
+        }
+        "split" => {
+            arity(name, a, 2)?;
+            let s = want_str(&a[0])?;
+            let sep = want_str(&a[1])?;
+            Value::list(s.split(&*sep).map(Value::str).collect())
+        }
+        "trim" => Value::str(want_str(&a[0])?.trim()),
+        "join" => {
+            arity(name, a, 2)?;
+            let sep = want_str(&a[1])?;
+            let parts: Vec<String> = it.iter(&a[0])?.iter().map(|v| v.to_string()).collect();
+            Value::str(&parts.join(&sep))
+        }
+        "str" => {
+            arity(name, a, 1)?;
+            Value::str(&a[0].to_string())
+        }
+        "int" => {
+            arity(name, a, 1)?;
+            match &a[0] {
+                Value::Int(_) => a[0].clone(),
+                Value::Char(c) => int(c.to_digit(10).ok_or_else(|| format!("{:?} is not a digit", c))? as i64),
+                Value::Str(s) => Value::Int(s.trim().parse().map_err(|_| format!("cannot parse {:?} as int", s))?),
+                Value::Bool(b) => int(*b as i64),
+                v => return Err(format!("cannot convert {:?} to int", v)),
+            }
+        }
+        "len" => {
+            arity(name, a, 1)?;
+            int(match &a[0] {
+                Value::Str(s) => s.chars().count(),
+                Value::Map(m) => m.len(),
+                Value::Set(s) => s.len(),
+                v => it.iter(v)?.len(),
+            } as i64)
+        }
+        "sum" | "product" => {
+            arity(name, a, 1)?;
+            let mut acc = if name == "sum" { BigInt::zero() } else { BigInt::from(1) };
+            for v in it.iter(&a[0])? {
+                let i = want_int(&v)?;
+                if name == "sum" {
+                    acc += i
+                } else {
+                    acc *= i
+                }
+            }
+            Value::Int(acc)
+        }
+        "count" => match a.len() {
+            1 => int(it.iter(&a[0])?.len() as i64),
+            2 => {
+                let mut n = 0;
+                for v in it.iter(&a[0])? {
+                    if it.truthy(&it.apply(&a[1], vec![v])?)? {
+                        n += 1;
+                    }
+                }
+                int(n)
+            }
+            _ => return Err("count takes 1 or 2 arguments".into()),
+        },
+        "map" => {
+            arity(name, a, 2)?;
+            let out: Vec<Value> = it.iter(&a[0])?.into_iter().map(|v| it.apply(&a[1], vec![v])).collect::<R<_>>()?;
+            match &a[0] {
+                Value::Set(_) => set_of(out),
+                _ => Value::list(out),
+            }
+        }
+        "filter" => {
+            arity(name, a, 2)?;
+            let mut out = Vec::new();
+            for v in it.iter(&a[0])? {
+                if it.truthy(&it.apply(&a[1], vec![v.clone()])?)? {
+                    out.push(v);
+                }
+            }
+            match &a[0] {
+                Value::Set(_) => set_of(out),
+                _ => Value::list(out),
+            }
+        }
+        "fold:from" => {
+            arity(name, a, 3)?;
+            let mut acc = a[1].clone();
+            for v in it.iter(&a[0])? {
+                acc = it.apply(&a[2], vec![acc, v])?;
+            }
+            acc
+        }
+        "reduce" => {
+            arity(name, a, 2)?;
+            let mut xs = it.iter(&a[0])?.into_iter();
+            let mut acc = xs.next().ok_or("reduce of empty collection")?;
+            for v in xs {
+                acc = it.apply(&a[1], vec![acc, v])?;
+            }
+            acc
+        }
+        "any" | "all" => {
+            arity(name, a, 2)?;
+            let want = name == "any";
+            for v in it.iter(&a[0])? {
+                if it.truthy(&it.apply(&a[1], vec![v])?)? == want {
+                    return Ok(Value::Bool(want));
+                }
+            }
+            Value::Bool(!want)
+        }
+        "min" | "max" => {
+            let xs = if a.len() == 1 { it.iter(&a[0])? } else { a.clone() };
+            let r = if name == "min" { xs.into_iter().min() } else { xs.into_iter().max() };
+            r.ok_or_else(|| format!("{} of an empty collection", name))?
+        }
+        "sort" => {
+            arity(name, a, 1)?;
+            let mut xs = it.iter(&a[0])?;
+            xs.sort();
+            Value::list(xs)
+        }
+        "sortBy" => {
+            arity(name, a, 2)?;
+            let mut keyed: Vec<(Value, Value)> =
+                it.iter(&a[0])?.into_iter().map(|v| Ok((it.apply(&a[1], vec![v.clone()])?, v))).collect::<R<_>>()?;
+            keyed.sort_by(|x, y| x.0.cmp(&y.0));
+            Value::list(keyed.into_iter().map(|(_, v)| v).collect())
+        }
+        "reverse" => {
+            arity(name, a, 1)?;
+            match &a[0] {
+                Value::Str(s) => Value::str(&s.chars().rev().collect::<String>()),
+                v => {
+                    let mut xs = it.iter(v)?;
+                    xs.reverse();
+                    Value::list(xs)
+                }
+            }
+        }
+        "first" => it.iter(&a[0])?.into_iter().next().ok_or("first of empty collection")?,
+        "last" => it.iter(&a[0])?.into_iter().last().ok_or("last of empty collection")?,
+        "take" => {
+            arity(name, a, 2)?;
+            let n = big_to_usize(&want_int(&a[1])?)?;
+            Value::list(lazy_take(it, &a[0], n)?)
+        }
+        "drop" => {
+            arity(name, a, 2)?;
+            let n = big_to_usize(&want_int(&a[1])?)?;
+            Value::list(it.iter(&a[0])?.into_iter().skip(n).collect())
+        }
+        "find" => {
+            arity(name, a, 2)?;
+            match &a[0] {
+                Value::Range(lo, None) => {
+                    let mut i = lo.clone();
+                    loop {
+                        let v = Value::Int(i.clone());
+                        if it.truthy(&it.apply(&a[1], vec![v.clone()])?)? {
+                            return Ok(v);
+                        }
+                        i += 1;
+                    }
+                }
+                Value::Iterate(st) => {
+                    let mut cur = st.0.clone();
+                    loop {
+                        if it.truthy(&it.apply(&a[1], vec![cur.clone()])?)? {
+                            return Ok(cur);
+                        }
+                        cur = it.apply(&st.1, vec![cur])?;
+                    }
+                }
+                v => {
+                    for x in it.iter(v)? {
+                        if it.truthy(&it.apply(&a[1], vec![x.clone()])?)? {
+                            return Ok(x);
+                        }
+                    }
+                    return Err("find: nothing matched".into());
+                }
+            }
+        }
+        "nth" => {
+            arity(name, a, 2)?;
+            let n = want_int(&a[1])?;
+            match &a[0] {
+                Value::Iterate(st) => nth_with_cycles(it, &st.0, &st.1, &n)?,
+                Value::Range(lo, hi) => {
+                    let v = lo + &n;
+                    if hi.as_ref().map_or(false, |h| &v >= h) {
+                        return Err(format!("nth: {} out of range", n));
+                    }
+                    Value::Int(v)
+                }
+                v => {
+                    let xs = it.iter(v)?;
+                    let i = big_to_usize(&n)?;
+                    xs.get(i).cloned().ok_or_else(|| format!("nth: index {} out of bounds", n))?
+                }
+            }
+        }
+        "iterate" => {
+            arity(name, a, 2)?;
+            Value::Iterate(Rc::new((a[0].clone(), a[1].clone())))
+        }
+        "list" => Value::list(it.iter(&a[0])?),
+        "set" => set_of(it.iter(&a[0])?),
+        "keys" => match &a[0] {
+            Value::Map(m) => Value::list(m.keys().cloned().collect()),
+            v => return Err(format!("keys of {}", v.type_name())),
+        },
+        "values" => match &a[0] {
+            Value::Map(m) => Value::list(m.values().cloned().collect()),
+            v => return Err(format!("values of {}", v.type_name())),
+        },
+        "replace:with" => {
+            arity(name, a, 3)?;
+            let s = want_str(&a[0])?;
+            Value::str(&s.replace(&*want_str(&a[1])?, &want_str(&a[2])?))
+        }
+        "base" => {
+            arity(name, a, 2)?;
+            let n = want_int(&a[0])?;
+            let b = want_int(&a[1])?.to_u32().filter(|b| (2..=36).contains(b)).ok_or("base must be 2..36")?;
+            Value::str(&n.to_str_radix(b))
+        }
+        "abs" => Value::Int(want_int(&a[0])?.abs()),
+        "gcd" => Value::Int(want_int(&a[0])?.gcd(&want_int(&a[1])?)),
+        "lcm" => Value::Int(want_int(&a[0])?.lcm(&want_int(&a[1])?)),
+        "print" | "trace" => {
+            for v in a {
+                eprintln!("{}", v);
+            }
+            a.last().cloned().unwrap_or(Value::Unit)
+        }
+        "zip" => {
+            arity(name, a, 2)?;
+            let (x, y) = (it.iter(&a[0])?, it.iter(&a[1])?);
+            Value::list(x.into_iter().zip(y).map(|(p, q)| Value::Tuple(Rc::new(vec![p, q]))).collect())
+        }
+        "enumerate" => Value::list(
+            it.iter(&a[0])?.into_iter().enumerate().map(|(i, v)| Value::Tuple(Rc::new(vec![int(i as i64), v]))).collect(),
+        ),
+        "flatten" => {
+            let mut out = Vec::new();
+            for v in it.iter(&a[0])? {
+                out.extend(it.iter(&v)?);
+            }
+            Value::list(out)
+        }
+        "range" => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
+        _ => return Err(format!("unknown function '{}'", name.replace(':', " "))),
+    })
+}
+
+fn lazy_take(it: &Interp, v: &Value, n: usize) -> R<Vec<Value>> {
+    Ok(match v {
+        Value::Range(lo, _) => (0..n).map(|i| Value::Int(lo + i)).collect(),
+        Value::Iterate(st) => {
+            let mut out = Vec::with_capacity(n);
+            let mut cur = st.0.clone();
+            for _ in 0..n {
+                out.push(cur.clone());
+                cur = it.apply(&st.1, vec![cur])?;
+            }
+            out
+        }
+        v => it.iter(v)?.into_iter().take(n).collect(),
+    })
+}
+
+/// nth state of iterate(init, f). Detects a repeated state and skips ahead,
+/// so `nth(1e9)` works whenever the sequence cycles.
+fn nth_with_cycles(it: &Interp, init: &Value, f: &Value, n: &BigInt) -> R<Value> {
+    let mut seen: BTreeMap<Value, usize> = BTreeMap::new();
+    let mut states: Vec<Value> = Vec::new();
+    let mut cur = init.clone();
+    let mut i = 0usize;
+    loop {
+        if BigInt::from(i) == *n {
+            return Ok(cur);
+        }
+        if let Some(&j) = seen.get(&cur) {
+            let period = BigInt::from(i - j);
+            let offset = (n - BigInt::from(j)).mod_floor(&period);
+            return Ok(states[j + offset.to_usize().unwrap()].clone());
+        }
+        seen.insert(cur.clone(), i);
+        states.push(cur.clone());
+        cur = it.apply(f, vec![cur])?;
+        i += 1;
+    }
+}
