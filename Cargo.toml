@@ -2,6 +2,7 @@
 name = "sleigh"
 version = "0.1.0"
 edition = "2024"
+license-file = "LICENSE"
 description = "A small language for puzzle-style competitive programming"
 
 [dependencies]

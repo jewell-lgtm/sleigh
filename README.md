@@ -183,3 +183,7 @@ examples/
   day05.slg    AoC 2026 day 5
   features.slg a tour of what runs today
 ```
+
+## License
+
+[FASL](LICENSE): the Free As in Slop License. The legal terms are the BSD Zero Clause License (0BSD) word for word: do anything with it, no warranty. Only the preamble is a joke.
