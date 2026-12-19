@@ -13,8 +13,9 @@ use value::Value;
 
 const USAGE: &str = "usage: sleigh <file.slg> [input.txt] [--watch] [--test]
 
-Runs every `test`, then `main(input)` if all pass.
-Input defaults to input.txt next to the source file.";
+Runs every `test`, then `main` if all pass.
+`fn main(input)` gets the input file (default: input.txt next to the source file).
+`fn main()` gets nothing: read with stdin() or read(path).";
 
 struct Opts {
     file: PathBuf,
@@ -139,15 +140,20 @@ fn run(o: &Opts) -> bool {
         }
         return true;
     }
-    let inp = input_path(o);
-    let input = match std::fs::read_to_string(&inp) {
-        Ok(s) => s.trim_end_matches('\n').to_string(),
-        Err(_) => {
-            println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
-            return true;
+    // `fn main()` takes no input: it reads what it needs itself, with stdin() or read(path)
+    let args = if it.fns["main"].clauses.iter().all(|c| c.params.is_empty()) {
+        vec![]
+    } else {
+        let inp = input_path(o);
+        match std::fs::read_to_string(&inp) {
+            Ok(s) => vec![Value::str(s.trim_end_matches('\n'))],
+            Err(_) => {
+                println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
+                return true;
+            }
         }
     };
-    match it.call_named("main", vec![Value::str(&input)], &it.globals) {
+    match it.call_named("main", args, &it.globals) {
         Ok(v) => {
             println!("\n{}", v);
             println!("\x1b[2m{:.1?}\x1b[0m", t0.elapsed());
