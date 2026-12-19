@@ -10,7 +10,7 @@ const NAMES: &[&str] = &[
     "words", "lines", "paragraphs", "ints", "chars", "split", "trim", "join", "str", "int", "len", "sum",
     "product", "count", "map", "filter", "fold:from", "reduce", "any", "all", "min", "max", "sort", "sortBy",
     "reverse", "first", "last", "take", "drop", "find", "nth", "iterate", "list", "set", "keys", "values",
-    "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range",
+    "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range", "stdin", "read",
 ];
 
 pub fn exists(name: &str) -> bool {
@@ -316,9 +316,24 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             }
             Value::list(out)
         }
+        "stdin" => {
+            arity(name, a, 0)?;
+            Value::str(&stdin_text()?)
+        }
+        "read" => {
+            arity(name, a, 1)?;
+            let path = want_str(&a[0])?;
+            Value::str(&std::fs::read_to_string(&*path).map_err(|e| format!("cannot read {}: {}", path, e))?)
+        }
         "range" => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
         _ => return Err(format!("unknown function '{}'", name.replace(':', " "))),
     })
+}
+
+/// All of stdin, read once and cached: tests and main can both ask for it.
+fn stdin_text() -> R<String> {
+    thread_local!(static STDIN: std::cell::OnceCell<R<String>> = const { std::cell::OnceCell::new() });
+    STDIN.with(|c| c.get_or_init(|| std::io::read_to_string(std::io::stdin()).map_err(|e| format!("cannot read stdin: {}", e))).clone())
 }
 
 fn lazy_take(it: &Interp, v: &Value, n: usize) -> R<Vec<Value>> {

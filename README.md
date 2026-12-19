@@ -68,6 +68,15 @@ test "a named test" {
 
 A failing `==` test shows both sides: `got 4268, expected 4359`.
 
+**Reading input yourself**
+
+```
+fn main() = stdin() |> lines |> len        # no parameter: nothing is read for you
+fn main() = read("other.txt") |> lines |> len
+```
+
+`stdin()` is all of standard input as a string, read once (asking again gives the same text). `read(path)` is a file as a string, relative to the working directory. Neither trims the trailing newline.
+
 **Pattern matching on strings**
 
 Captures are typed and converted as they're bound:
