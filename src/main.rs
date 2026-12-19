@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use value::Value;
 
-const USAGE: &str = "usage: sleigh <file.slg> [input.txt] [--watch] [--test]
+const USAGE: &str = "usage: sleigh <file.slg> [input.txt | -] [--watch] [--test]
 
 Runs every `test`, then `main` if all pass.
-`fn main(input)` gets the input file (default: input.txt next to the source file).
+`fn main(input)` gets the input file (default: input.txt next to the source file; - is stdin).
 `fn main()` gets nothing: read with stdin() or read(path).";
 
 struct Opts {
@@ -145,7 +145,8 @@ fn run(o: &Opts) -> bool {
         vec![]
     } else {
         let inp = input_path(o);
-        match std::fs::read_to_string(&inp) {
+        let text = if inp == Path::new("-") { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(&inp) };
+        match text {
             Ok(s) => vec![Value::str(s.trim_end_matches('\n'))],
             Err(_) => {
                 println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
@@ -156,7 +157,8 @@ fn run(o: &Opts) -> bool {
     match it.call_named("main", args, &it.globals) {
         Ok(v) => {
             println!("\n{}", v);
-            println!("\x1b[2m{:.1?}\x1b[0m", t0.elapsed());
+            // timing goes to stderr: the answer stays the last line of stdout
+            eprintln!("\x1b[2m{:.1?}\x1b[0m", t0.elapsed());
             true
         }
         Err(e) => {

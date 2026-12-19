@@ -75,7 +75,17 @@ fn main() = stdin() |> lines |> len        # no parameter: nothing is read for y
 fn main() = read("other.txt") |> lines |> len
 ```
 
+`sleigh day.slg -` passes standard input to `main(input)` instead of a file.
+
 `stdin()` is all of standard input as a string, read once (asking again gives the same text). `read(path)` is a file as a string, relative to the working directory. Neither trims the trailing newline.
+
+**Environment and the aoc harness**
+
+```
+env("HOME")              # "" when unset
+example()                # true when AOC_EXAMPLE=1
+arg("size", 71)          # value from AOC_ARGS ({"size": 7}), else the default
+```
 
 **Pattern matching on strings**
 
