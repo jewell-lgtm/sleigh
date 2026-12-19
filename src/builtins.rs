@@ -10,7 +10,7 @@ const NAMES: &[&str] = &[
     "words", "lines", "paragraphs", "ints", "chars", "split", "trim", "join", "str", "int", "len", "sum",
     "product", "count", "map", "filter", "fold:from", "reduce", "any", "all", "min", "max", "sort", "sortBy",
     "reverse", "first", "last", "take", "drop", "find", "nth", "iterate", "list", "set", "keys", "values",
-    "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range", "stdin", "read",
+    "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range", "stdin", "read", "env", "arg", "example",
 ];
 
 pub fn exists(name: &str) -> bool {
@@ -325,6 +325,19 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             let path = want_str(&a[0])?;
             Value::str(&std::fs::read_to_string(&*path).map_err(|e| format!("cannot read {}: {}", path, e))?)
         }
+        "env" => {
+            arity(name, a, 1)?;
+            Value::str(&std::env::var(&*want_str(&a[0])?).unwrap_or_default())
+        }
+        // the aoc harness: AOC_EXAMPLE=1 on example runs, AOC_ARGS={"size": 7} for per-example constants
+        "example" => {
+            arity(name, a, 0)?;
+            Value::Bool(std::env::var("AOC_EXAMPLE").is_ok_and(|v| v == "1"))
+        }
+        "arg" => {
+            arity(name, a, 2)?;
+            harness_arg(&want_str(&a[0])?).unwrap_or_else(|| a[1].clone())
+        }
         "range" => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
         _ => return Err(format!("unknown function '{}'", name.replace(':', " "))),
     })
@@ -334,6 +347,21 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
 fn stdin_text() -> R<String> {
     thread_local!(static STDIN: std::cell::OnceCell<R<String>> = const { std::cell::OnceCell::new() });
     STDIN.with(|c| c.get_or_init(|| std::io::read_to_string(std::io::stdin()).map_err(|e| format!("cannot read stdin: {}", e))).clone())
+}
+
+/// One value out of AOC_ARGS, a flat JSON object of numbers, strings and bools.
+fn harness_arg(key: &str) -> Option<Value> {
+    let json = std::env::var("AOC_ARGS").ok()?;
+    let re = regex::Regex::new(&format!(r#""{}"\s*:\s*(?:"([^"]*)"|([^,}}\s]+))"#, regex::escape(key))).unwrap();
+    let c = re.captures(&json)?;
+    if let Some(s) = c.get(1) {
+        return Some(Value::str(s.as_str()));
+    }
+    Some(match &c[2] {
+        "true" => Value::Bool(true),
+        "false" => Value::Bool(false),
+        n => n.parse().map(Value::Int).unwrap_or_else(|_| Value::str(n)),
+    })
 }
 
 fn lazy_take(it: &Interp, v: &Value, n: usize) -> R<Vec<Value>> {
