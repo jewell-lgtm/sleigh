@@ -112,6 +112,12 @@ A line that follows one of a few fixed templates is a job for string patterns in
 
 Three habits make these parsers dependable. Use `{n:int}` and `{w:word}` where you know the kind of field, so that a line of the wrong form fails to match instead of matching strangely. Leave out the `case _`, so an unexpected line is an error that shows the line. And keep the patterns aligned in the source: a missing space is easier to see in a column.
 
+Braces in a string pattern mark captures, so a literal brace in the input is written `\{` or `\}`:
+
+```sleigh
+{{#include ../examples/ch06/shapes.slg:braces}}
+```
+
 ### Lists inside lines
 
 A field that holds a list is captured whole with `{name:str}` and then split.

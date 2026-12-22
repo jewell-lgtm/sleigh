@@ -61,7 +61,13 @@ test buildOrder(needs) == ["cushion", "planks", "seat", "steel", "runners", "pai
 test len(buildOrder(loopy)) < len(loopy)
 # ANCHOR_END: kahn
 
-# toposort does not notice a cycle: it hands back an order that cannot be right
-# ANCHOR: silent
-test len(toposort(keys(loopy)) { loopy[it] }) == 7
-# ANCHOR_END: silent
+# toposort refuses a cycle with an error, so check first when the input is not trusted
+# ANCHOR: guard
+fn orderOrCycle(nodes, nbrs) {
+  cycle = findCycle(nodes, nbrs)
+  if cycle == () { ("order", toposort(nodes, nbrs)) } else { ("cycle", cycle) }
+}
+
+test orderOrCycle(["seat"]) { needs[it] } == ("order", ["planks", "cushion", "seat"])
+test orderOrCycle(keys(loopy)) { loopy[it] } == ("cycle", ["paint", "runners", "steel"])
+# ANCHOR_END: guard

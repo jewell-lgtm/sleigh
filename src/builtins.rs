@@ -18,7 +18,7 @@ const NAMES: &[&str] = &[
     "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
     "ord", "chr", "int:base", "manhattan",
     "heap", "push", "pop", "shift", "matches", "md5", "merge:with", "cycle", "inverse:mod", "primes", "isPrime",
-    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple",
+    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple", "fail",
 ];
 
 /// Builtins that change the var named by their first argument; see Interp::mutate.
@@ -344,6 +344,15 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         }
         "first" => it.iter(&a[0])?.into_iter().next().ok_or("first of empty collection")?,
         "last" => it.iter(&a[0])?.into_iter().last().ok_or("last of empty collection")?,
+        "fail" => return Err(a.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" ")),
+        // a piece of a string is a string
+        "take" | "drop" if matches!(a.first(), Some(Value::Str(_))) => {
+            arity(name, a, 2)?;
+            let n = big_to_usize(&want_int(&a[1])?)?;
+            let Value::Str(s) = &a[0] else { unreachable!() };
+            let part: String = if name == "take" { s.chars().take(n).collect() } else { s.chars().skip(n).collect() };
+            Value::str(&part)
+        }
         "take" => {
             arity(name, a, 2)?;
             let n = big_to_usize(&want_int(&a[1])?)?;
@@ -382,7 +391,7 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                             return Ok(x);
                         }
                     }
-                    return Err("find: nothing matched".into());
+                    Value::Unit
                 }
             }
         }
@@ -429,6 +438,11 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             let n = want_int(&a[0])?;
             let b = want_int(&a[1])?.to_u32().filter(|b| (2..=36).contains(b)).ok_or("base must be 2..36")?;
             Value::str(&n.to_str_radix(b))
+        }
+        // on a vector, each component
+        "abs" | "sign" if matches!(a.first(), Some(Value::Tuple(_))) => {
+            let Value::Tuple(xs) = &a[0] else { unreachable!() };
+            Value::Tuple(Rc::new(xs.iter().map(|x| call(it, name, vec![x.clone()])).collect::<R<_>>()?))
         }
         "abs" => match &a[0] {
             Value::Frac(n, d) => Value::Frac(n.abs(), d.clone()),
@@ -829,17 +843,22 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         "cycle" => {
             arity(name, a, 1)?;
             let Value::Iterate(st) = &a[0] else { return Err("cycle takes an iterate sequence".into()) };
-            let mut seen: BTreeMap<Value, usize> = BTreeMap::new();
-            let mut cur = st.0.clone();
-            let mut i = 0usize;
-            loop {
-                if let Some(&j) = seen.get(&cur) {
-                    break Value::Tuple(Rc::new(vec![int(j as i64), int((i - j) as i64)]));
-                }
-                seen.insert(cur.clone(), i);
-                cur = it.apply(&st.1, vec![cur])?;
-                i += 1;
+            let (_, _, len) = brent(it, &st.0, &st.1, None)?;
+            let len = len.unwrap();
+            // two walkers one loop-length apart first meet where the loop starts
+            let (mut a, mut b) = (st.0.clone(), st.0.clone());
+            let mut k = BigInt::zero();
+            while k < len {
+                b = it.apply(&st.1, vec![b])?;
+                k += 1;
             }
+            let mut start = BigInt::zero();
+            while a != b {
+                a = it.apply(&st.1, vec![a])?;
+                b = it.apply(&st.1, vec![b])?;
+                start += 1;
+            }
+            Value::Tuple(Rc::new(vec![Value::Int(start), Value::Int(len)]))
         }
         "inverse:mod" => {
             arity(name, a, 2)?;
@@ -970,23 +989,39 @@ fn lazy_take(it: &Interp, v: &Value, n: usize) -> R<Vec<Value>> {
 
 /// nth state of iterate(init, f). Detects a repeated state and skips ahead,
 /// so `nth(1e9)` works whenever the sequence cycles.
-fn nth_with_cycles(it: &Interp, init: &Value, f: &Value, n: &BigInt) -> R<Value> {
-    let mut seen: BTreeMap<Value, usize> = BTreeMap::new();
-    let mut states: Vec<Value> = Vec::new();
-    let mut cur = init.clone();
-    let mut i = 0usize;
+/// Brent's cycle finding: the length of the loop an iteration falls into, and a state inside
+/// it with its index. Nothing is stored but one earlier state, so long runs stay cheap. Stops
+/// early, with no loop length, on reaching `stop` steps.
+fn brent(it: &Interp, init: &Value, f: &Value, stop: Option<&BigInt>) -> R<(Value, BigInt, Option<BigInt>)> {
+    let (mut saved, mut saved_at, mut power) = (init.clone(), BigInt::zero(), BigInt::from(1));
+    let (mut cur, mut i) = (init.clone(), BigInt::zero());
     loop {
-        if BigInt::from(i) == *n {
-            return Ok(cur);
+        if stop == Some(&i) {
+            return Ok((cur, i, None));
         }
-        if let Some(&j) = seen.get(&cur) {
-            let period = BigInt::from(i - j);
-            let offset = (n - BigInt::from(j)).mod_floor(&period);
-            return Ok(states[j + offset.to_usize().unwrap()].clone());
-        }
-        seen.insert(cur.clone(), i);
-        states.push(cur.clone());
         cur = it.apply(f, vec![cur])?;
         i += 1;
+        if cur == saved {
+            let len = &i - &saved_at;
+            return Ok((cur, i, Some(len)));
+        }
+        if &i - &saved_at == power {
+            saved = cur.clone();
+            saved_at = i.clone();
+            power *= 2;
+        }
     }
+}
+
+fn nth_with_cycles(it: &Interp, init: &Value, f: &Value, n: &BigInt) -> R<Value> {
+    let (mut cur, i, len) = brent(it, init, f, Some(n))?;
+    if let Some(len) = len {
+        // inside the loop already: only the remainder is left to walk
+        let mut left = (n - i).mod_floor(&len);
+        while left.is_positive() {
+            cur = it.apply(f, vec![cur])?;
+            left -= 1;
+        }
+    }
+    Ok(cur)
 }

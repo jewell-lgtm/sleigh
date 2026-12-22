@@ -132,7 +132,7 @@ The second habit is to make the expression inside the loop small. Hoist anything
 
 ## In place, or a copy
 
-Collections are values: `ys = xs` behaves as a copy and nothing ever aliases. Under the surface Sleigh shares the storage and copies only when it must. An update is done in place when the collection is held by exactly one `var` and you use an updating form: `xs += [x]`, `s += #[x]`, `m[k] = v`, `xs[i] = v`, `push`, `pop`, `shift`. Otherwise the whole collection is copied first, which turns a loop of n cheap updates into n² work.
+Collections are values: `ys = xs` behaves as a copy and nothing ever aliases. Under the surface Sleigh shares the storage and copies only when it must. An update is done in place when the collection is held by exactly one `var` and the update is written on that var: `xs += [x]` or `xs = xs + [x]`, `s += #[x]`, `m[k] = v`, `xs[i] = v`, `push`, `pop`, `shift`. Otherwise the whole collection is copied first, which turns a loop of n cheap updates into n² work.
 
 The programs in `copies.slg` build a collection of n items one at a time. In-place versions take twice as long when n doubles. Copying versions take four times as long.
 
@@ -147,24 +147,24 @@ The programs in `copies.slg` build a collection of n items one at a time. In-pla
 | How the collection grows | n = 10,000 | n = 20,000 | |
 |---|---|---|---|
 | `xs += [i]` | 5 ms | 9 ms | in place |
-| `xs = xs + [i]` | 0.24 s | 1.0 s | copies |
-| `last = xs` then `xs += [i]` | 0.24 s | 1.0 s | copies |
-| `xs = grow(xs, i)`, a fn returning `xs + [x]` | 0.24 s | 1.0 s | copies |
-| `fold ... { acc, i => acc + [i] }` | 0.24 s | 1.0 s | copies |
-| `m[i] = i` | 6 ms | 11 ms | in place |
-| `m += [i: i]` | 8 ms | 13 ms | in place |
-| `m = m + [i: i]` | 0.85 s | 3.5 s | copies |
+| `xs = xs + [i]` | 5 ms | 9 ms | in place |
+| `last = xs` then `xs += [i]` | 0.25 s | 1.5 s | copies |
+| `xs = grow(xs, i)`, a fn returning `xs + [x]` | 0.33 s | 1.5 s | copies |
+| `fold ... { acc, i => acc + [i] }` | 0.24 s | 1.1 s | copies |
+| `m[i] = i` | 6 ms | 12 ms | in place |
+| `m += [i: i]` | 7 ms | 13 ms | in place |
+| `m = m + [i: i]` | 8 ms | 14 ms | in place |
 | `s += #[i]` | 7 ms | 13 ms | in place |
-| `s = s + #[i]` | 0.56 s | 2.2 s | copies |
+| `s = s + #[i]` | 7 ms | 13 ms | in place |
 | `m[i % 10] += [i]`, a list inside a map | 7 ms | 12 ms | in place |
 | `xs[i] = i` | 5 ms | 8 ms | in place |
 
 What this says:
 
-- **`xs = xs + [x]` is not `xs += [x]`.** The first builds a new list from the old one every time. Sleigh does not spot that the old one is about to be thrown away. Always write `+=`. The same goes for maps and sets, where the copy is dearer still: at 20,000 entries `m = m + [k: v]` is three hundred times slower than `m[k] = v`.
-- **A second reference forces a copy.** If you save `xs` anywhere (another name, a list of snapshots, a tuple in a queue) the next update to `xs` copies it. That is what makes snapshots safe, and it is the price of them. Saving one snapshot per step of a long loop is quadratic.
+- **Growing a `var` is cheap however you spell it.** `xs += [x]` and `xs = xs + [x]` are the same operation, for lists, maps and sets.
+- **A second reference forces a copy.** If you save `xs` anywhere (another name, a list of snapshots, a tuple in a queue) the next update to `xs` copies it. That is what makes snapshots safe, and it is the price of them. Saving one snapshot per step of a long loop is quadratic: a hundred times slower than the in-place loop at 20,000 items, and worse beyond.
 - **Passing a collection to your own function and getting a bigger one back copies.** While the function runs, the caller still holds the original. Growing a collection is best done in the scope that owns the `var`.
-- **`fold` with `acc + [x]` copies** on every step. For a result of a few hundred items nobody will notice. For tens of thousands, use a comprehension, `map`, `flatMap` or a `var` with `+=`.
+- **`fold` with `acc + [x]` copies** on every step, because the accumulator is not a `var`. For a result of a few hundred items nobody will notice. For tens of thousands, use a comprehension, `map`, `flatMap` or a `var` in a loop.
 - **Nested updates are in place.** `m[k] += [x]` and `g[r][c] = v` do not copy the outer collection.
 
 ## Lists: which operations are cheap
@@ -203,17 +203,29 @@ Depth is not the problem. The index version recursing 100,000 levels deep takes 
 
 `first(s)`, `last(s)` and `pop(s)` on a set, and `first(h)` and `pop(h)` on a heap, cost a few comparisons however large the collection. Draining a 200,000-item set took 112 ms including building it. Both make good priority queues. The difference is duplicates (see Gotchas): a heap keeps them, a set merges them.
 
-## `iterate` and big states
+## `iterate`, `nth` and `cycle`
 
-`iterate(start) { step(it) } |> nth(n)` detects cycles, which is what lets it step a billion times in an instant when the state repeats. To do that it remembers every state it has seen and compares each new one against them. With a small state, a number or a short tuple, this is cheap. With a large one it is not:
+`iterate(start) { step(it) } |> nth(n)` detects cycles, which is what lets it step a billion times in an instant when the state repeats. It does so without storing the states it has passed: it keeps one saved state and makes one equality check per step, so memory stays flat however long the walk.
 
-| `iterate` over a map that gains one entry per step | Time |
+The detection is not free. Finding a cycle takes about three times as many steps as the walk to the first repeat:
+
+| A counter that wraps after 1,000,000 steps | Time |
 |---|---|
-| 1,000 steps | 0.17 s |
-| 2,000 steps | 0.85 s |
-| 20,000 steps | 4.6 minutes |
+| `nth(999999)`, no cycle reached | 0.24 s |
+| `nth(1e15)`, cycle found and skipped | 0.73 s |
+| `cycle`, where it starts and how long it is | 0.73 s |
 
-Every one of those maps is kept, and since each is held, each step has to copy the map before adding to it. If the state is a large collection and you do not expect a cycle, use a `var` and a `for` loop and update in place. If you do expect a cycle, see whether a smaller summary of the state (a tuple of the few numbers that determine the future) can stand in for it.
+So a simulation whose state repeats after a million steps is comfortable, and one that repeats after a hundred million is not, whatever n is.
+
+The equality check compares whole states, and the saved state is a second reference to the collection, so a step that grows a large state copies it (see "In place, or a copy" above):
+
+| `iterate` over a map that gains one entry per step, then `nth` | Time |
+|---|---|
+| 1,000 steps | 9 ms |
+| 2,000 steps | 34 ms |
+| 20,000 steps | 3.8 s |
+
+That is quadratic: `it + [k: v]` builds a new map every step. If the state is a large collection and you do not expect a cycle, use a `var` and a `for` loop and update in place, which does 20,000 steps in about 11 ms. If you do expect a cycle, see whether a smaller summary of the state (a tuple of the few numbers that determine the future) can stand in for it.
 
 ## Compact states
 

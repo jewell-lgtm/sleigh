@@ -139,11 +139,15 @@ fn dfs(start, nbrs) {
 # An order in which every node comes after all of needs(node). Assumes there is no cycle.
 fn toposort(nodes, needs) {
   var seen = #[]
+  var open = #[]
   var order = []
   visit = { n =>
+    if n in open { fail("toposort: there is a cycle through " + str(n)) }
     if n !in seen {
       seen += #[n]
+      open += #[n]
       for m in needs(n) { visit(m) }
+      open -= #[n]
       order += [n]
     }
   }
@@ -209,7 +213,17 @@ fn bisect(lo, hi, ok) {
 
 # Chinese remainder: crt([(r1, m1), (r2, m2), ...]) is (x, m) where x % mi == ri for every pair
 # and m is the product of the moduli, which must share no factors.
-fn crt(pairs) = pairs |> reduce { (r1, m1), (r2, m2) =>
-  k = ((r2 - r1) * inverse(m1) mod(m2)) % m2
-  ((r1 + m1 * k) % (m1 * m2), m1 * m2)
+fn crt(pairs) {
+  var r = 0
+  var m = 1
+  for (r2, m2) in pairs {
+    g = gcd(m, m2)
+    if (r2 - r) % g != 0 { return () }
+    step = m2 // g
+    k = ((r2 - r) // g * inverse(m // g) mod(step)) % step
+    r += m * k
+    m *= step
+    r %= m
+  }
+  (r, m)
 }

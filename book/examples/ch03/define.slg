@@ -42,6 +42,11 @@ test swap((1, 2)) == (2, 1)
 test area((3, 4)) == 12
 test firstTwo([7, 8, 9, 10]) == (7, 8)
 
+# a repeated name must match equal values
+fn isDouble((a, a)) = true
+fn isDouble(other) = false
+test isDouble((6, 6)) && !isDouble((6, 5))
+
 # _ ignores a parameter
 fn second(_, b) = b
 test second(1, 2) == 2

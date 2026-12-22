@@ -33,6 +33,11 @@ pub struct Interp {
     frame: std::cell::Cell<u64>,
     frames: std::cell::Cell<u64>,
     ret_to: std::cell::Cell<u64>,
+    /// Prelude functions a user definition has shadowed, and the prelude's globals as it left
+    /// them. Prelude code keeps using both, so redefining `bfs` cannot break `floodfill`.
+    own: HashMap<String, FnDef>,
+    own_globals: Env,
+    in_prelude: std::cell::Cell<bool>,
 }
 
 /// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
@@ -79,6 +84,9 @@ impl Interp {
             frame: std::cell::Cell::new(0),
             frames: std::cell::Cell::new(0),
             ret_to: std::cell::Cell::new(0),
+            own: HashMap::new(),
+            own_globals: Env::root(),
+            in_prelude: std::cell::Cell::new(false),
         }
     }
 
@@ -87,7 +95,18 @@ impl Interp {
         let items = crate::lexer::lex(PRELUDE)
             .and_then(|t| crate::parser::Parser::new(t).program())
             .map_err(|e| format!("prelude:{}", e))?;
-        self.load(items, true).map_err(|e| format!("prelude: {}", e))
+        self.own_globals = self.globals.clone();
+        self.in_prelude.set(true);
+        let r = self.load(items, true).map_err(|e| format!("prelude: {}", e));
+        self.in_prelude.set(false);
+        // a private copy: whatever the program does to its globals, the prelude sees its own
+        let g = &self.globals.0;
+        self.own_globals = Env(Rc::new(crate::value::Scope {
+            vars: RefCell::new(g.vars.borrow().clone()),
+            muts: RefCell::new(g.muts.borrow().clone()),
+            parent: None,
+        }));
+        r
     }
 
     pub fn load(&mut self, items: Vec<Item>, prelude: bool) -> R<()> {
@@ -102,7 +121,8 @@ impl Interp {
                 }
                 Item::Fn { name, memo, clause } => {
                     if !prelude && self.fns.get(&name).is_some_and(|d| d.prelude) {
-                        self.fns.remove(&name);
+                        let theirs = self.fns.remove(&name).unwrap();
+                        self.own.insert(name.clone(), theirs);
                     }
                     if !prelude {
                         self.globals.remove(&name);
@@ -128,15 +148,38 @@ impl Interp {
         Ok(())
     }
 
+    /// Say where an error happened, unless it is inside the prelude: then the line that matters
+    /// is the one in the program that called it, which gets its turn as the error travels out.
+    fn with_line(&self, line: usize, e: String) -> String {
+        if self.in_prelude.get() {
+            e
+        } else {
+            with_line(line, e)
+        }
+    }
+
     // ---------- statements ----------
 
     fn exec(&self, s: &Stmt, env: &Env) -> R<Value> {
         match s {
-            Stmt::Let(p, e) => {
+            // `xs = xs + more` on a var: update in place, as `xs += more` does, not copy
+            Stmt::Let(Pat::Var(n), Expr::BinOp { op, l, r, line }, _)
+                if (op == "+" || op == "-")
+                    && matches!(&**l, Expr::Var(m, _) if m == n)
+                    && env.var_scope(n, false).zip(env.owner(n)).is_some_and(|(a, b)| Rc::ptr_eq(&a.0, &b.0)) =>
+            {
+                let rhs = self.eval(r, env)?;
+                let scope = env.var_scope(n, false).unwrap();
+                let cur = scope.0.vars.borrow_mut().insert(n.clone(), Value::Unit).unwrap();
+                let new = self.binop(op, cur, rhs).map_err(|e| self.with_line(*line, e))?;
+                scope.set(n, new);
+                Ok(Value::Unit)
+            }
+            Stmt::Let(p, e, line) => {
                 let v = self.eval(e, env)?;
                 let mut b = Vec::new();
-                if !self.match_pat(p, &v, &mut b)? {
-                    return Err(format!("pattern did not match {:?}", v));
+                if !self.match_pat(p, &v, &mut b).map_err(|e| self.with_line(*line, e))? {
+                    return Err(self.with_line(*line, format!("pattern did not match {:?}", v)));
                 }
                 for (k, v) in b {
                     if let Err(v) = env.assign(&k, v) {
@@ -158,16 +201,16 @@ impl Interp {
             }
             Stmt::OpAssign { name, op, value, line } => {
                 let rhs = self.eval(value, env)?;
-                let (scope, cur) = env.take_var(name).ok_or_else(|| with_line(*line, not_var(name)))?;
-                let new = self.binop(op, cur, rhs).map_err(|e| with_line(*line, e))?;
+                let (scope, cur) = env.take_var(name).ok_or_else(|| self.with_line(*line, not_var(name)))?;
+                let new = self.binop(op, cur, rhs).map_err(|e| self.with_line(*line, e))?;
                 scope.set(name, new);
                 Ok(Value::Unit)
             }
             Stmt::SetIndex { name, path, op, value, line } => {
                 let idx = path.iter().map(|i| self.eval(i, env)).collect::<R<Vec<_>>>()?;
                 let rhs = self.eval(value, env)?;
-                let (scope, mut cur) = env.take_var(name).ok_or_else(|| with_line(*line, not_var(name)))?;
-                let r = self.set_path(&mut cur, &idx, op.as_deref(), rhs).map_err(|e| with_line(*line, e));
+                let (scope, mut cur) = env.take_var(name).ok_or_else(|| self.with_line(*line, not_var(name)))?;
+                let r = self.set_path(&mut cur, &idx, op.as_deref(), rhs).map_err(|e| self.with_line(*line, e));
                 scope.set(name, cur);
                 r.map(|_| Value::Unit)
             }
@@ -339,22 +382,22 @@ impl Interp {
                 };
                 Value::Range(lo, hi)
             }
-            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone(), home: self.frame.get() })),
+            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone(), home: self.frame.get(), prelude: self.in_prelude.get() })),
             Expr::Call { name, args, line }
                 if crate::builtins::MUTATORS.contains(&name.as_str())
                     && !self.fns.contains_key(name)
                     && env.get(name).is_none() =>
             {
-                self.mutate(name, args, env).map_err(|e| with_line(*line, e))?
+                self.mutate(name, args, env).map_err(|e| self.with_line(*line, e))?
             }
             Expr::Call { name, args, line } => {
                 let args = args.iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
-                self.call_named(name, args, env).map_err(|e| with_line(*line, e))?
+                self.call_named(name, args, env).map_err(|e| self.with_line(*line, e))?
             }
             Expr::Apply { f, args, line } => {
                 let f = self.eval(f, env)?;
                 let args = args.iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
-                self.apply(&f, args).map_err(|e| with_line(*line, e))?
+                self.apply(&f, args).map_err(|e| self.with_line(*line, e))?
             }
             Expr::Pipe { l, r, line } => {
                 let lv = self.eval(l, env)?;
@@ -364,14 +407,14 @@ impl Interp {
                         for x in args {
                             a.push(self.eval(x, env)?);
                         }
-                        self.call_named(name, a, env).map_err(|e| with_line(*line, e))?
+                        self.call_named(name, a, env).map_err(|e| self.with_line(*line, e))?
                     }
                     Expr::Var(name, _) if env.get(name).is_none() => {
-                        self.call_named(name, vec![lv], env).map_err(|e| with_line(*line, e))?
+                        self.call_named(name, vec![lv], env).map_err(|e| self.with_line(*line, e))?
                     }
                     other => {
                         let f = self.eval(other, env)?;
-                        self.apply(&f, vec![lv]).map_err(|e| with_line(*line, e))?
+                        self.apply(&f, vec![lv]).map_err(|e| self.with_line(*line, e))?
                     }
                 }
             }
@@ -385,7 +428,7 @@ impl Interp {
                 }
                 let lv = self.eval(l, env)?;
                 let rv = self.eval(r, env)?;
-                self.binop(op, lv, rv).map_err(|e| with_line(*line, e))?
+                self.binop(op, lv, rv).map_err(|e| self.with_line(*line, e))?
             }
             Expr::Unary { op, e, line } => {
                 let v = self.eval(e, env)?;
@@ -400,13 +443,13 @@ impl Interp {
                     ("-", Value::Frac(n, d)) => Value::Frac(-n, d),
                     ("-", Value::Tuple(xs)) => self.binop("*", Value::Tuple(xs), int(-1))?,
                     ("!", Value::Bool(b)) => Value::Bool(!b),
-                    (op, v) => return Err(with_line(*line, format!("no unary {} for {}", op, v.type_name()))),
+                    (op, v) => return Err(self.with_line(*line, format!("no unary {} for {}", op, v.type_name()))),
                 }
             }
             Expr::Index { e, idx, line } => {
                 let v = self.eval(e, env)?;
                 let i = self.eval(idx, env)?;
-                self.index(&v, &i).map_err(|e| with_line(*line, e))?
+                self.index(&v, &i).map_err(|e| self.with_line(*line, e))?
             }
             Expr::If { cond, then, els } => {
                 if self.truthy(&self.eval(cond, env)?)? {
@@ -445,7 +488,7 @@ impl Interp {
                         return self.eval(&arm.body, &scope);
                     }
                 }
-                return Err(with_line(*line, format!("no case matches {:?}", v)));
+                return Err(self.with_line(*line, format!("no case matches {:?}", v)));
             }
             Expr::Block(stmts) => {
                 let scope = env.child();
@@ -523,7 +566,7 @@ impl Interp {
         if self.fns.contains_key(n) || crate::builtins::exists(n) {
             return Ok(Value::Func(Rc::from(n)));
         }
-        Err(with_line(line, format!("unknown name '{}'", n)))
+        Err(self.with_line(line, format!("unknown name '{}'", n)))
     }
 
     // ---------- calls ----------
@@ -559,7 +602,10 @@ impl Interp {
 
     /// Ok(None) if no clause matched.
     pub fn try_dispatch(&self, name: &str, args: &[Value]) -> R<Option<Value>> {
-        let d = &self.fns[name];
+        let d = match self.own.get(name) {
+            Some(d) if self.in_prelude.get() => d,
+            _ => &self.fns[name],
+        };
         if let Some(m) = &d.memo {
             if let Some(v) = m.borrow().get(args) {
                 return Ok(Some(v.clone()));
@@ -580,12 +626,15 @@ impl Interp {
             if !ok {
                 continue;
             }
-            let scope = self.globals.child();
+            let scope = if d.prelude { self.own_globals.child() } else { self.globals.child() };
             for (k, v) in b {
                 scope.set(&k, v);
             }
             if let Some(g) = &c.guard {
-                if !self.truthy(&self.eval(g, &scope)?)? {
+                let was = self.in_prelude.replace(d.prelude);
+                let pass = self.eval(g, &scope);
+                self.in_prelude.set(was);
+                if !self.truthy(&pass?)? {
                     continue;
                 }
             }
@@ -600,7 +649,9 @@ impl Interp {
             self.frames.set(self.frames.get() + 1);
             let me = self.frames.get();
             let outer = self.frame.replace(me);
+            let was = self.in_prelude.replace(d.prelude);
             let result = self.eval(&c.body, &scope);
+            self.in_prelude.set(was);
             self.frame.set(outer);
             self.depth.set(self.depth.get() - 1);
             let r = match result {
@@ -657,7 +708,9 @@ impl Interp {
                 }
                 self.depth.set(self.depth.get() + 1);
                 let outer = self.frame.replace(c.home);
+                let was = self.in_prelude.replace(c.prelude);
                 let r = self.eval(&c.lambda.body, &scope);
+                self.in_prelude.set(was);
                 self.frame.set(outer);
                 self.depth.set(self.depth.get() - 1);
                 r
@@ -709,6 +762,7 @@ impl Interp {
             }),
             ("+", Int(a), Int(b)) => Int(a + b),
             ("-", Int(a), Int(b)) => Int(a - b),
+            ("**", a, b) => crate::builtins::call(self, "pow", vec![a, b])?,
             ("*", Int(a), Int(b)) => Int(a * b),
             ("//", Int(a), Int(b)) => {
                 if b.is_zero() {
@@ -868,10 +922,14 @@ impl Interp {
     pub fn match_pat(&self, p: &Pat, v: &Value, b: &mut Vec<(String, Value)>) -> R<bool> {
         Ok(match p {
             Pat::Wild => true,
-            Pat::Var(n) => {
-                b.push((n.clone(), v.clone()));
-                true
-            }
+            // a name used twice in one pattern must stand for equal values both times
+            Pat::Var(n) => match b.iter().find(|(k, _)| k == n) {
+                Some((_, first)) => first == v,
+                None => {
+                    b.push((n.clone(), v.clone()));
+                    true
+                }
+            },
             Pat::Typed(n, ty) => {
                 let ok = match (ty.as_str(), v) {
                     (t, v) if t == v.type_name() => true,

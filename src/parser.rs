@@ -43,6 +43,9 @@ fn bin_prec(op: &str) -> Option<u8> {
     if op == "|>" {
         return Some(PIPE_PREC);
     }
+    if op == "**" {
+        return Some(17);
+    }
     if op == ".." || op == "..<" {
         return Some(12);
     }
@@ -438,7 +441,7 @@ impl Parser {
             if *self.peek() == Tok::Eq && !matches!(pat, Pat::Int(_) | Pat::Str(_) | Pat::Char(_) | Pat::Bool(_)) {
                 self.advance();
                 self.skip_nl();
-                return Ok(Stmt::Let(pat, self.expr()?));
+                return Ok(Stmt::Let(pat, self.expr()?, line));
             }
         }
         self.pos = save;
@@ -458,7 +461,7 @@ impl Parser {
             (Some(op), Expr::Var(name, _)) => Ok(Stmt::OpAssign { name: name.clone(), op, value, line }),
             (None, _) => {
                 let pat = expr_to_pat(&e).ok_or_else(|| format!("{}: invalid assignment target", line))?;
-                Ok(Stmt::Let(pat, value))
+                Ok(Stmt::Let(pat, value, line))
             }
             _ => Err(format!("{}: invalid assignment target", line)),
         }
@@ -515,7 +518,7 @@ impl Parser {
                 continue;
             }
             self.skip_nl();
-            let r = self.binary(prec + 1)?;
+            let r = self.binary(if op == "**" { prec } else { prec + 1 })?;
             l = if op == "|>" {
                 Expr::Pipe { l: Box::new(l), r: Box::new(r), line }
             } else {
@@ -1063,7 +1066,11 @@ pub fn compile_strpat(s: &str) -> Result<StrPattern, String> {
     let mut i = 0;
     let mut lit = String::new();
     while i < chars.len() {
-        if chars[i] == '{' {
+        // \{ and \} are the braces themselves
+        if chars[i] == '\\' && matches!(chars.get(i + 1), Some('{' | '}')) {
+            lit.push(chars[i + 1]);
+            i += 2;
+        } else if chars[i] == '{' {
             re.push_str(&regex::escape(&lit));
             lit.clear();
             let mut depth = 1;

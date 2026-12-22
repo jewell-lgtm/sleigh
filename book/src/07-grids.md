@@ -12,7 +12,7 @@ Arithmetic on tuples works element by element, and a tuple times a number scales
 {{#include ../examples/ch07/vectors.slg:arith}}
 ```
 
-That is the whole vector library. A position is a tuple, a direction is a tuple, and "three steps that way" is `p + d * 3`. A tuple also divides by a number, and `%` and `//` work by a number or by another tuple, which the section on wrap-around uses. There is no `abs` or `sign` of a tuple and no tuple times tuple: take the tuple apart when you need those.
+That is the whole vector library. A position is a tuple, a direction is a tuple, and "three steps that way" is `p + d * 3`. A tuple also divides by a number, and `%` and `//` work by a number or by another tuple, which the section on wrap-around uses. `abs` and `sign` apply to each component, so `sign(q - p)` is the unit step that heads from `p` towards `q` along a row, column or diagonal. There is no tuple times tuple: take the tuples apart when you need that.
 
 `manhattan` is the distance along grid lines, the number of 4-way steps between two cells when nothing is in the way. It takes tuples of any length.
 

@@ -59,6 +59,14 @@ test greedy("red box x3") == ("red box", 3)
 test greedy("box x2 x3") == ("box x2", 3)
 # ANCHOR_END: order
 
+# ANCHOR: braces
+fn peg(text) = match text {
+  case "\{{row:int},{col:int}\}" => (row, col)
+}
+
+test peg("{3,-4}") == (3, -4)
+# ANCHOR_END: braces
+
 # ANCHOR: params
 fn fuel("burn {n:int}") = n
 fn fuel("coast") = 0

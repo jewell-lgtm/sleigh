@@ -1,0 +1,4 @@
+fn main() {
+  scores = [3, 8, 5] |> filter { it > 10 }
+  max(scores)
+}

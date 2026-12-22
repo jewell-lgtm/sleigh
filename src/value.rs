@@ -33,6 +33,8 @@ pub struct Closure {
     pub env: Env,
     /// the fn call the block was written in: where a `return` inside it goes
     pub home: u64,
+    /// written in the prelude: it keeps calling the prelude's own functions
+    pub prelude: bool,
 }
 
 #[derive(Clone)]
@@ -74,7 +76,7 @@ impl Env {
         self.set(k, v);
     }
     /// The scope holding the nearest `var` named k.
-    fn var_scope(&self, k: &str, globals: bool) -> Option<&Env> {
+    pub fn var_scope(&self, k: &str, globals: bool) -> Option<&Env> {
         let mut s = Some(self);
         while let Some(e) = s {
             let skip = !globals && e.0.parent.is_none() && !Rc::ptr_eq(&e.0, &self.0);
@@ -88,6 +90,17 @@ impl Env {
     /// Reassign the nearest `var` named k. Gives the value back if there is none.
     /// Inside a fn, plain `x = e` never reaches a global var: it would turn every local
     /// binding into a possible write to someone else's global. `x += e` and `x[i] = e` do reach.
+    /// The nearest scope that holds `k` at all.
+    pub fn owner(&self, k: &str) -> Option<&Env> {
+        let mut s = Some(self);
+        while let Some(e) = s {
+            if e.0.vars.borrow().contains_key(k) {
+                return Some(e);
+            }
+            s = e.0.parent.as_ref();
+        }
+        None
+    }
     pub fn assign(&self, k: &str, v: Value) -> Result<(), Value> {
         match self.var_scope(k, false) {
             Some(e) => {
@@ -210,6 +223,34 @@ impl PartialOrd for Value {
 }
 impl PartialEq for Value {
     fn eq(&self, o: &Self) -> bool {
+        // quick answers first: the very same collection, or collections of different sizes
+        match (self, o) {
+            (Value::List(a), Value::List(b)) | (Value::Tuple(a), Value::Tuple(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            (Value::Map(a), Value::Map(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            (Value::Set(a), Value::Set(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            _ => {}
+        }
         self.cmp(o) == Ordering::Equal
     }
 }

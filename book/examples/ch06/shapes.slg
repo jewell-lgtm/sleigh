@@ -134,6 +134,14 @@ fn move(line) = match line {
 test "lift 3 onto top\nwait\nslide top to low" |> lines |> map(move) == [Lift(3, "top"), Wait, Slide("top", "low")]
 # ANCHOR_END: instr
 
+# ANCHOR: braces
+fn tagged(line) = match line {
+  case "{name:word} \{{sizes:str}\}" => (name, ints(sizes))
+}
+
+test tagged("bells {3, 5, 8}") == ("bells", [3, 5, 8])
+# ANCHOR_END: braces
+
 # ANCHOR: split
 fn route(line) = match line {
   case "{from:word} -> {to:str}" => (from, split(to, ", "))

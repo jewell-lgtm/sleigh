@@ -1,7 +1,8 @@
 # ANCHOR: ints
 test 2 * 3 + 4 == 10
 test 1_000_000 == 1e6                      # two ways to write a million
-test pow(2, 100) == 1267650600228229401496703205376
+test 2 ** 100 == 1267650600228229401496703205376
+test 2 * 3 ** 2 == 18 && 2 ** 3 ** 2 == 512   # ** binds tighter than *, and groups from the right
 test product(1..25) == 15511210043330985984000000
 # ANCHOR_END: ints
 

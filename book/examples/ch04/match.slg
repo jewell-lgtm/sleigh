@@ -37,6 +37,22 @@ test quadrant((-2, -5)) == "odd quadrant"
 test quadrant((2, -5)) == "even quadrant"
 # ANCHOR_END: tuple
 
+# ANCHOR: same
+fn domino(tile) = match tile {
+  case (n, n) => "double " + str(n)
+  case (0, n) | (n, 0) => "blank and " + str(n)
+  case (a, b) => "plain"
+}
+
+fn stutter(xs) = match xs {
+  case [x, x, ...rest] => true
+  case _ => false
+}
+
+test [(4, 4), (0, 3), (5, 0), (2, 6)] |> map(domino) == ["double 4", "blank and 3", "blank and 5", "plain"]
+test stutter(words("ho ho hum")) && !stutter(words("ho hum ho"))
+# ANCHOR_END: same
+
 # ANCHOR: list
 fn shape(xs) = match xs {
   case [] => "empty"

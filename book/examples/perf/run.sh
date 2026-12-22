@@ -29,6 +29,7 @@ for m in append rebuild snapshot via-fn via-fold map-set map-plus map-pluseq \
 done
 bench copies map-iterate 1000
 bench copies map-iterate 2000
+bench copies map-iterate 20000
 for m in tuple list map str; do
   bench states $m-build 100000
   bench states $m 100000

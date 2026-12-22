@@ -15,13 +15,17 @@ test name(0) == "none" && name(5) == "a number" && name("x") == "many"
 # ANCHOR_END: overload
 
 # ANCHOR: prelude
-# your own names for your own things; the prelude keeps pairs, north and the rest
+# your own names for your own things
 fn neighbours(xs) = zip(xs, drop(xs, 1))
 right = (0, 1)
 
 test neighbours([1, 2, 3]) == [(1, 2), (2, 3)]
 test pairs([1, 2, 3]) == [(1, 2), (1, 3), (2, 3)]
 test north == (-1, 0) && right == east
+
+# if you do take a prelude name, the prelude itself is not disturbed
+fn bfs(start, goal) = "my own search"
+test bfs(1, 2) == "my own search"
 test floodfill(1) { [it + 1] |> filter { it < 4 } } == #[1, 2, 3]
 # ANCHOR_END: prelude
 

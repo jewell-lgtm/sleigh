@@ -60,6 +60,16 @@ test "the += family" {
 }
 # ANCHOR_END: ops
 
+# ANCHOR: longway
+test "the long way round is the same update" {
+  var xs = []
+  for i in 0..<20000 { xs = xs + [i] }
+  var tally = [:]
+  for i in 0..<2000 { tally = tally + [i: i * i] }
+  len(xs) == 20000 && tally[30] == 900
+}
+# ANCHOR_END: longway
+
 # ANCHOR: global
 var calls = 0
 

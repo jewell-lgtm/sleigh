@@ -11,6 +11,7 @@ test "snow" + "ball" == "snowball"
 test "snow" + 'y' == "snowy"
 test "ho" * 3 == "hohoho"
 test len("sleigh") == 6
+test take("sleigh", 3) == "sle" && drop("sleigh", 3) == "igh"
 test "n=" + str(42) == "n=42"              # no interpolation: build strings with +
 test int("42") + 1 == 43 && int('7') == 7
 test "a\tb" != "a\\tb"                     # \n \t \" are the only escapes
