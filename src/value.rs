@@ -33,6 +33,8 @@ pub struct Closure {
     pub env: Env,
     /// the fn call the block was written in: where a `return` inside it goes
     pub home: u64,
+    /// written in the prelude: it keeps calling the prelude's own functions
+    pub prelude: bool,
 }
 
 #[derive(Clone)]
@@ -210,6 +212,34 @@ impl PartialOrd for Value {
 }
 impl PartialEq for Value {
     fn eq(&self, o: &Self) -> bool {
+        // quick answers first: the very same collection, or collections of different sizes
+        match (self, o) {
+            (Value::List(a), Value::List(b)) | (Value::Tuple(a), Value::Tuple(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            (Value::Map(a), Value::Map(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            (Value::Set(a), Value::Set(b)) => {
+                if Rc::ptr_eq(a, b) {
+                    return true;
+                }
+                if a.len() != b.len() {
+                    return false;
+                }
+            }
+            _ => {}
+        }
         self.cmp(o) == Ordering::Equal
     }
 }

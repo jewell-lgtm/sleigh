@@ -2,7 +2,7 @@
 
 Everything Sleigh gives you without asking. The first argument of almost every function is the thing it works on, so each can also be written with a pipe: `len(xs)` is `xs |> len`, and `take(xs, 3)` is `xs |> take(3)`.
 
-A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read it there. Defining a function of the same name in your program replaces it.
+A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read it there. A function of the same name in your program takes the name over in your code; the prelude's other functions go on using the original.
 
 "Sequence" below means anything you can loop over: a list, tuple, set, map (as `(key, value)` pairs), string (as chars), finite range or heap.
 
@@ -104,9 +104,9 @@ Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / 
 | `minBy(xs, f)`, `maxBy(xs, f)` | the item with the smallest or largest key; the first on a tie |
 | `sort(xs)`, `sortBy(xs, f)` | new list; stable |
 | `reverse(xs)`, `unique(xs)` | `unique` keeps first appearances, in order |
-| `find(xs, f)` | first item that passes; works on endless sequences; an error if a finite one has none |
+| `find(xs, f)` | first item that passes; works on endless sequences; `()` if a finite one has none |
 | `first(xs)`, `last(xs)` | ends; cheap on sets and heaps |
-| `nth(xs, n)` | item at `n`; on `iterate` it skips cycles |
+| `nth(xs, n)` | item at `n`; on `iterate` it skips cycles, storing nothing on the way |
 | `take(xs, n)`, `drop(xs, n)` | prefix; the rest. `take` works on endless sequences |
 | `takeWhile(xs, f)`, `dropWhile(xs, f)` | split at the first failure. `takeWhile` works on endless sequences |
 | `put(xs, i, v)` | a copy of a list, tuple or map with one slot changed |

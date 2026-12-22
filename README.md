@@ -159,7 +159,7 @@ xs |> fold(_) from(0) { acc, x => acc + x }
 
 - Integers never overflow.
 - `/` is exact: `1 / 3 + 1 / 6 == 1 / 2`. Whole results are plain ints. `//` is floor division, `num den floor ceil round` take a fraction apart.
-- `iterate(start) { step(it) }` is a lazy infinite sequence. `|> nth(1e9)` detects when the state repeats and skips ahead.
+- `iterate(start) { step(it) }` is a lazy infinite sequence. `|> nth(1e9)` detects when the state repeats and skips ahead, without storing the states it passes.
 - Tuples are vectors: `(1, 2) + (3, 4)`, `p - q`, `d * 3`, `d / 2`, `-d`, `(p + d) % dims(g)`, `manhattan(p, q)`.
 - Number literals: `1_000_000`, `1e9`, `0xff`, `0b1010`.
 
@@ -243,7 +243,7 @@ bisect(lo, hi) { ok(it) }                    # smallest n where ok turns true
 | Search | `bfs bfsFrom path floodfill components dfs toposort dijkstra cheapestPath astar bisect`, `cycle(iterate(...))` |
 | Harness | `print trace stdin read env arg example` |
 
-A function you define replaces a prelude function of the same name.
+A function you define with the name of a prelude function is the one your code calls. The prelude goes on using its own, so redefining `bfs` cannot break `floodfill`.
 
 **Syntax notes**
 
@@ -252,7 +252,7 @@ A function you define replaces a prelude function of the same name.
 - A binary operator at the start of a line (`|>`, `&&`, `==`, `+`, anything but `-`) continues the previous expression.
 - `xs[1..3]` and `xs[2..]` slice lists, tuples and strings.
 - `<` and friends only order values of the same kind. `1 < 2 < 3` is an error, not a surprise.
-- A function you define with the name of a native built-in adds overloads to it. With the name of a prelude function it replaces it.
+- A function you define with the name of a native built-in adds overloads to it. With the name of a prelude function it takes that name over in your code; the prelude itself keeps its own.
 - `&` and `|` bind looser than comparisons: write `(a & b) == 0`.
 - Statements end at the line end. There is no `;`.
 

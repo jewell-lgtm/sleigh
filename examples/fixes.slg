@@ -1,0 +1,25 @@
+# things that used to be gotchas
+
+# your own fn with a prelude name is yours alone: the prelude keeps using its own
+fn bfs(start, goal) = "mine"
+fn north(p) = "up"
+test bfs(1, 2) == "mine" && north(0) == "up"
+test floodfill(0) { [it + 1] |> filter { it < 4 } } == set([0, 1, 2, 3])
+test bfs(0) to(3) { [it + 1] } == 3
+test neighbors4((1, 1)) |> len == 4
+
+# find gives () when nothing matches, like the searches
+test find([1, 2, 3]) { it > 5 } == () && find([1, 2, 3]) { it > 1 } == 2
+
+# \{ and \} in a string pattern are the braces themselves
+fn point("\{{x:int},{y:int}\}") = (x, y)
+test point("{3,-4}") == (3, -4)
+
+# nth and cycle find the loop without storing the states
+test iterate(0) { (it + 7) % 1000 } |> nth(1e15) == 0
+test iterate(5) { if it > 20 { 12 } else { it + 3 } } |> cycle == (7, 4)
+test iterate(0) { it + 1 } |> nth(50000) == 50000
+test "a long walk with a growing state" {
+  end = iterate([0: 0]) { it + [len(it): 1] } |> nth(5000)
+  len(end) == 5001
+}

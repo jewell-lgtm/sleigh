@@ -33,6 +33,11 @@ pub struct Interp {
     frame: std::cell::Cell<u64>,
     frames: std::cell::Cell<u64>,
     ret_to: std::cell::Cell<u64>,
+    /// Prelude functions a user definition has shadowed, and the prelude's globals as it left
+    /// them. Prelude code keeps using both, so redefining `bfs` cannot break `floodfill`.
+    own: HashMap<String, FnDef>,
+    own_globals: Env,
+    in_prelude: std::cell::Cell<bool>,
 }
 
 /// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
@@ -79,6 +84,9 @@ impl Interp {
             frame: std::cell::Cell::new(0),
             frames: std::cell::Cell::new(0),
             ret_to: std::cell::Cell::new(0),
+            own: HashMap::new(),
+            own_globals: Env::root(),
+            in_prelude: std::cell::Cell::new(false),
         }
     }
 
@@ -87,7 +95,18 @@ impl Interp {
         let items = crate::lexer::lex(PRELUDE)
             .and_then(|t| crate::parser::Parser::new(t).program())
             .map_err(|e| format!("prelude:{}", e))?;
-        self.load(items, true).map_err(|e| format!("prelude: {}", e))
+        self.own_globals = self.globals.clone();
+        self.in_prelude.set(true);
+        let r = self.load(items, true).map_err(|e| format!("prelude: {}", e));
+        self.in_prelude.set(false);
+        // a private copy: whatever the program does to its globals, the prelude sees its own
+        let g = &self.globals.0;
+        self.own_globals = Env(Rc::new(crate::value::Scope {
+            vars: RefCell::new(g.vars.borrow().clone()),
+            muts: RefCell::new(g.muts.borrow().clone()),
+            parent: None,
+        }));
+        r
     }
 
     pub fn load(&mut self, items: Vec<Item>, prelude: bool) -> R<()> {
@@ -102,7 +121,8 @@ impl Interp {
                 }
                 Item::Fn { name, memo, clause } => {
                     if !prelude && self.fns.get(&name).is_some_and(|d| d.prelude) {
-                        self.fns.remove(&name);
+                        let theirs = self.fns.remove(&name).unwrap();
+                        self.own.insert(name.clone(), theirs);
                     }
                     if !prelude {
                         self.globals.remove(&name);
@@ -339,7 +359,7 @@ impl Interp {
                 };
                 Value::Range(lo, hi)
             }
-            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone(), home: self.frame.get() })),
+            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone(), home: self.frame.get(), prelude: self.in_prelude.get() })),
             Expr::Call { name, args, line }
                 if crate::builtins::MUTATORS.contains(&name.as_str())
                     && !self.fns.contains_key(name)
@@ -559,7 +579,10 @@ impl Interp {
 
     /// Ok(None) if no clause matched.
     pub fn try_dispatch(&self, name: &str, args: &[Value]) -> R<Option<Value>> {
-        let d = &self.fns[name];
+        let d = match self.own.get(name) {
+            Some(d) if self.in_prelude.get() => d,
+            _ => &self.fns[name],
+        };
         if let Some(m) = &d.memo {
             if let Some(v) = m.borrow().get(args) {
                 return Ok(Some(v.clone()));
@@ -580,12 +603,15 @@ impl Interp {
             if !ok {
                 continue;
             }
-            let scope = self.globals.child();
+            let scope = if d.prelude { self.own_globals.child() } else { self.globals.child() };
             for (k, v) in b {
                 scope.set(&k, v);
             }
             if let Some(g) = &c.guard {
-                if !self.truthy(&self.eval(g, &scope)?)? {
+                let was = self.in_prelude.replace(d.prelude);
+                let pass = self.eval(g, &scope);
+                self.in_prelude.set(was);
+                if !self.truthy(&pass?)? {
                     continue;
                 }
             }
@@ -600,7 +626,9 @@ impl Interp {
             self.frames.set(self.frames.get() + 1);
             let me = self.frames.get();
             let outer = self.frame.replace(me);
+            let was = self.in_prelude.replace(d.prelude);
             let result = self.eval(&c.body, &scope);
+            self.in_prelude.set(was);
             self.frame.set(outer);
             self.depth.set(self.depth.get() - 1);
             let r = match result {
@@ -657,7 +685,9 @@ impl Interp {
                 }
                 self.depth.set(self.depth.get() + 1);
                 let outer = self.frame.replace(c.home);
+                let was = self.in_prelude.replace(c.prelude);
                 let r = self.eval(&c.lambda.body, &scope);
+                self.in_prelude.set(was);
                 self.frame.set(outer);
                 self.depth.set(self.depth.get() - 1);
                 r

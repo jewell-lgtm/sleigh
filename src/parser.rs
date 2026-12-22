@@ -1063,7 +1063,11 @@ pub fn compile_strpat(s: &str) -> Result<StrPattern, String> {
     let mut i = 0;
     let mut lit = String::new();
     while i < chars.len() {
-        if chars[i] == '{' {
+        // \{ and \} are the braces themselves
+        if chars[i] == '\\' && matches!(chars.get(i + 1), Some('{' | '}')) {
+            lit.push(chars[i + 1]);
+            i += 2;
+        } else if chars[i] == '{' {
             re.push_str(&regex::escape(&lit));
             lit.clear();
             let mut depth = 1;
