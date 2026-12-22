@@ -12,7 +12,7 @@ smith-tanner"
 # ANCHOR_END: input
 
 # ANCHOR: undirected
-fn graph(text) {
+fn byHand(text) {
   var g = [:]
   for line in lines(text) {
     (a, b) = tuple(split(line, "-"))
@@ -22,25 +22,24 @@ fn graph(text) {
   g
 }
 
-trade = graph(ledger)
-
-test trade["smith"] == #["cooper", "tanner"]
-test len(trade) == 9
+test byHand(ledger)["smith"] == #["cooper", "tanner"]
+test len(byHand(ledger)) == 9
 # ANCHOR_END: undirected
 
-# ANCHOR: directed
-fn arrows(text) {
-  var g = [:]
-  for line in lines(text) {
-    (a, b) = tuple(split(line, "-"))
-    g[a] = get(g, a) or(#[]) + #[b]
-    g[b] = get(g, b) or(#[])
-  }
-  g
-}
+# ANCHOR: builtin
+fn links(text) = lines(text) |> map { tuple(split(it, "-")) }
 
-test arrows(ledger)["smith"] == #["tanner"]
-test arrows(ledger)["tanner"] == #[]
+trade = graph(links(ledger))
+
+test links(ledger)[0] == ("baker", "miller")
+test trade == byHand(ledger)
+# ANCHOR_END: builtin
+
+# ANCHOR: directed
+supplies = digraph(links(ledger))
+
+test supplies["smith"] == #["tanner"]
+test supplies["tanner"] == #[]
 # ANCHOR_END: directed
 
 # ANCHOR: questions

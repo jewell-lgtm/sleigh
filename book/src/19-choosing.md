@@ -125,7 +125,7 @@ The cache is not magic. Here it is written out, as a `var` map inside the functi
 {{#include ../examples/ch19/piles.slg:map}}
 ```
 
-It does exactly what `memo fn` did, in more lines, and takes about twice as long: 91 milliseconds for 300 logs. For this puzzle there is no reason to prefer it. The reasons you sometimes must are in the next section.
+It does exactly what `memo fn` did, in more lines, and takes about twice as long: 91 milliseconds for 300 logs. For this puzzle there is no reason to prefer it. The few reasons you might are in the next section.
 
 Note the chain of `else if`. A `return` inside a block leaves the function the block was written in, here `pilesMap` itself, so a recursive block cannot use `return` to finish early.
 
@@ -154,11 +154,9 @@ So the step that matters is the first one, from exponential to polynomial. After
 
 ## `memo fn` or your own map?
 
-Reach for `memo fn` first. It is the shortest to write, it cannot be filled in the wrong order, and Appendix C measures it as no slower than a table held in a map. It is right whenever the arguments are small values that between them determine the answer: a couple of numbers, a short string, a position, a small set.
+Reach for `memo fn` first. It is the shortest to write, it cannot be filled in the wrong order, and Appendix C measures it as no slower than a table held in a map. It is right whenever the arguments between them determine the answer.
 
-Keep the table yourself when one of these holds.
-
-**A large constant would have to ride along.** A memo function must depend only on its arguments, so the grid, the word list or the table of distances has to be one of them. The cache then compares it on every lookup, and comparing a grid means walking it. This is the one that bites in practice.
+That includes large arguments that do not change. A memo function must depend only on its arguments, so the grid, the word list or the table of distances has to be one of them, and you might fear that the cache compares the whole grid on every lookup. It does not: a collection that is the very same value as the one in the key is recognised at once, however big it is. Pass the grid along and think no more about it.
 
 > A hillside is a grid of heights. A sledge may start anywhere and slides from cell to neighbouring cell, always to a strictly lower one. How many cells are in the longest run?
 
@@ -166,7 +164,7 @@ Keep the table yourself when one of these holds.
 {{#include ../examples/ch19/run.slg:hill}}
 ```
 
-The longest run from a cell is one more than the longest run from the best of its lower neighbours. As a memo function:
+The longest run from a cell is one more than the longest run from the best of its lower neighbours. As a memo function, with the grid riding along:
 
 ```sleigh
 {{#include ../examples/ch19/run.slg:memo}}
@@ -174,23 +172,13 @@ The longest run from a cell is one more than the longest run from the best of it
 
 The longest run does not start at the highest cell. It starts at an 8 and goes 8 7 6 5 4 2 1.
 
-On a 40 by 40 hillside this took 2.5 seconds, and on 80 by 80 it took 51. The position is a tiny key, and the grid beside it is 6400 entries compared again and again.
-
-The cure is to let the recursion *see* the grid without being *keyed* on it: a recursive block inside a function, closing over the grid, with a `var` map keyed by position alone.
+Here is the same recursion with the cache kept by hand: a recursive block inside a function, which can see the grid, and a `var` map keyed by position alone.
 
 ```sleigh
 {{#include ../examples/ch19/run.slg:closure}}
 ```
 
-Twenty-one milliseconds at 40 by 40, and 86 at 80 by 80. This is the pattern to learn by heart for any memoised recursion over a grid or other large input.
-
-There is a shorter way that sometimes serves: put the grid in a top-level name and write `memo fn run(p)`. That is safe only if the name never changes after the file loads. `main` receives the input as a parameter, so in a real solution the grid is not there at load time, and a test on the example followed by a run on the real input would share one cache between two grids. Exercise 6 shows the damage.
-
-**The fill order is natural, and you want speed or a small footprint.** When the table goes prefix by prefix or row by row, a loop over a list is two or three times quicker than a cache and holds only the rows it needs. The log piles kept one row. A comparison of two long strings needs two rows where a cache would keep the whole rectangle.
-
-**The recursion would go too deep.** A memoised function called on a large argument recurses all the way down before anything is cached. Past a few hundred thousand levels that fails. Bottom-up has no depth.
-
-**The order is not the order of the recursion.** Sometimes you can see the right order directly. A run on the hillside only ever goes downhill, so if cells are filled in from the lowest upwards, every cell's lower neighbours are done before it.
+And bottom-up. A run only ever goes downhill, so if cells are filled in from the lowest upwards, every cell's lower neighbours are done before it. This is an order you can see directly, and it is not the order the recursion would have used.
 
 ```sleigh
 {{#include ../examples/ch19/run.slg:sorted}}
@@ -200,9 +188,31 @@ There is a shorter way that sometimes serves: put the grid in a top-level name a
 {{#include ../examples/ch19/run.slg:big}}
 ```
 
+| Version | 40 × 40 | 80 × 80 | 200 × 200 |
+|---|---|---|---|
+| `memo fn run(g, p)` | 20 ms | 78 ms | 0.53 s |
+| block with a `var` map | 21 ms | 82 ms | 0.62 s |
+| sorted, bottom-up | 19 ms | 73 ms | 0.51 s |
+
+There is nothing to choose between them for speed, so the shortest wins, and that is the memo function.
+
+The one way to make a big argument expensive is to hand the function a *freshly built* copy on each call: `run(g + [:], p)`, or a state that the recursion itself rebuilds as it goes, such as a list of everything visited. An equal but separately built collection has to be compared item by item. A constant passed straight through never is.
+
+Keep the table yourself when one of these holds.
+
+**You want only the last row or two.** A cache keeps every state it has ever seen. When the table goes prefix by prefix or row by row, a loop over a list holds only the rows it still needs. The log piles kept one row of a thousand numbers where the cache held half a million entries. A comparison of two long strings needs two rows where a cache would keep the whole rectangle.
+
+**The fill order is natural.** If you can see the order at a glance (left to right, row by row, lowest first) the loop is as easy to write as the recursion, and for a list indexed by position it is two or three times quicker per state.
+
+**The recursion would go too deep.** A memoised function called on a large argument recurses all the way down before anything is cached. Past a few hundred thousand levels that fails. Bottom-up has no depth.
+
 **You need the table afterwards.** To recover the best route and not just its length, you walk the finished table from the answer backwards, choosing at each step the neighbour that explains the value. With your own map the table is in your hands. With `memo fn` you can still do it, by calling the function again for each neighbour, which is cheap because everything is cached; but an explicit table is clearer.
 
-In short: `memo fn` when the key is small; a block with a `var` map when the recursion is natural but something big must be in view; a loop over a list or map when you know the order.
+**The key should be less than the arguments.** Sometimes the recursion needs to carry something that does not affect the answer, or two different-looking states are really the same: a list whose order does not matter, a position that only matters modulo the size of a pattern. With your own map you choose the key, so you can store under the reduced form (the sorted list, the remainder) while the block works with the full one. Often you can get the same effect by reducing the state before calling a memo function, and that is worth trying first.
+
+One more form you will see is a top-level name holding the grid, and `memo fn run(p)` reading it. That is safe only if the name never changes after the file loads, and since passing the grid costs nothing there is no longer a reason to risk it. Exercise 6 shows what goes wrong.
+
+In short: `memo fn`, with everything it needs as arguments, first. A loop over a list or map when you know the order and want the speed, the memory or the depth. A block with a `var` map when you want the recursion and also the table, or a key of your own choosing.
 
 ## Top-down or bottom-up?
 
@@ -305,7 +315,7 @@ Most programs that are too slow are slow for one of a handful of reasons, and ea
 | looking for "the nearest", "the smallest" repeatedly | each search scans | sort once; or a heap |
 | re-simulating from the start for each query | repeated work | simulate once and record; or find the cycle |
 | recursion recomputing the same arguments | exponential | `memo fn` |
-| a big argument to a `memo fn` | compared on every lookup | close over it in a block |
+| a `memo fn` argument rebuilt on every call | never the same value twice, so compared in full or never matched | pass constants straight through; shrink the state |
 | growing a collection that something else also holds | each update copies it | update one `var` in place (Appendix C) |
 | one list item per individual in a growing population | exponential | a map from kind to count |
 | trying every value up to a huge bound | the bound | `bisect`, or solve for it |
@@ -374,9 +384,9 @@ What is asked for?
      ........................................ fractions and elimination; crt
 
 Then, for any memoised recursion:
-  key is a few small values ................. memo fn
-  a grid or long list must be in view ....... recursive block + var map
+  arguments determine the answer ............ memo fn (pass the grid along too)
   order is obvious, or depth/memory hurts ... bottom-up loop
+  you want the table, or your own key ....... recursive block + var map
 ```
 
 When two branches seem to fit, write the simpler one, test it on the example, and let the real input's size tell you whether it is enough.

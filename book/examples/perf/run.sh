@@ -21,7 +21,7 @@ for n in 20000 40000 80000; do bench collections list-shift $n; done
 for n in 50 100 200; do bench search bfs $n; done
 for n in 50 100 200; do bench search dijkstra $n; done
 for n in 50 100 200; do bench search astar $n; done
-for m in memo table rows; do bench search $m 300; done
+for m in memo memo-arg table rows; do bench search $m 300; done
 for m in append rebuild snapshot via-fn via-fold map-set map-plus map-pluseq \
          set-pluseq set-plus groups cells; do
   bench copies $m 10000

@@ -4,26 +4,17 @@
 valley = "mill-weir weir-ford ford-mill ford-barn barn-kirk kirk-inn inn-barn inn-quay quay-kirk kirk-ford"
 
 fn links(text) = words(text) |> map { tuple(split(it, "-")) }
-
-fn graph(edges) {
-  var g = [:]
-  for (a, b) in edges {
-    g[a] = get(g, a) or(#[]) + #[b]
-    g[b] = get(g, b) or(#[]) + #[a]
-  }
-  g
-}
 # ANCHOR_END: input
 
 # ANCHOR: bridges
-fn groups(nodes, edges) {
+fn pieces(nodes, edges) {
   g = [n: #[] for n in nodes] + graph(edges)
   len(components(nodes) { g[it] })
 }
 
 fn bridges(edges) {
   nodes = keys(graph(edges))
-  [e for e in edges if groups(nodes, [x for x in edges if x != e]) > 1]
+  [e for e in edges if pieces(nodes, [x for x in edges if x != e]) > 1]
 }
 
 test bridges(links(valley)) == []
@@ -33,7 +24,7 @@ test bridges(links(valley + " quay-pier")) == [("quay", "pier")]
 # ANCHOR: pairs
 fn cutPairs(edges) {
   nodes = keys(graph(edges))
-  [(e, f) for (e, f) in pairs(edges) if groups(nodes, [x for x in edges if x != e && x != f]) > 1]
+  [(e, f) for (e, f) in pairs(edges) if pieces(nodes, [x for x in edges if x != e && x != f]) > 1]
 }
 
 test len(cutPairs(links(valley))) == 5

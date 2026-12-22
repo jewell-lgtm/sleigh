@@ -11,15 +11,7 @@ rowan-elder"
 # ANCHOR_END: input
 
 # ANCHOR: graph
-fn graph(text) {
-  var g = [:]
-  for line in lines(text) {
-    (a, b) = tuple(split(line, "-"))
-    g[a] = get(g, a) or(#[]) + #[b]
-    g[b] = get(g, b) or(#[]) + #[a]
-  }
-  g
-}
+fn quarrels(text) = graph(lines(text) |> map { tuple(split(it, "-")) })
 # ANCHOR_END: graph
 
 # ANCHOR: colour
@@ -40,11 +32,11 @@ fn camps(g) {
 }
 
 fn main(input) {
-  side = camps(graph(input))
+  side = camps(quarrels(input))
   if side == () { () } else { len([n for (n, s) in side if s == 0]) * len([n for (n, s) in side if s == 1]) }
 }
 
-test camps(graph(example)) == ["elder": 0, "fir": 1, "holly": 0, "ivy": 1, "larch": 0, "rowan": 1, "yew": 0]
+test camps(quarrels(example)) == ["elder": 0, "fir": 1, "holly": 0, "ivy": 1, "larch": 0, "rowan": 1, "yew": 0]
 test main(example) == 12
 # ANCHOR_END: colour
 

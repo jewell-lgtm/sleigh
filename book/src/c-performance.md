@@ -114,8 +114,11 @@ Counting monotone routes through a 300 × 300 grid, which is 90,000 cells, three
 | Version | Time |
 |---|---|
 | `memo fn routes(r, c)` | 170 ms |
+| `memo fn routesIn(walls, r, c)`, a 100,000-item set passed along | 205 ms |
 | a map filled in by loops | 230 ms |
 | one list, updated in place | 68 ms |
+
+Passing a large collection as a memo argument costs little as long as it is the *same* value handed on from call to call: Sleigh sees that it is identical without comparing its contents. (The 205 ms includes building the set.) It is slow only if each call builds an equal but separate copy, since those must be compared item by item.
 
 A `memo fn` is as fast as a hand-built map table, and shorter, so there is no speed reason to turn a memoised recursion into loops. About half a million memoised calls a second. What does pay is replacing the map by a list indexed by position, when the shape of the problem allows it: list indexing is constant-time and three times faster here.
 

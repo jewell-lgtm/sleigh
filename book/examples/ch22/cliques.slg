@@ -1,19 +1,9 @@
 # groups in which everyone is linked to everyone
 
 # ANCHOR: graph
-pairs = "ada-bea ada-cy ada-dot bea-cy bea-dot cy-dot cy-eli dot-eli eli-fay eli-gus fay-gus gus-hal"
+rings = "ada-bea ada-cy ada-dot bea-cy bea-dot cy-dot cy-eli dot-eli eli-fay eli-gus fay-gus gus-hal"
 
-fn graph(text) {
-  var g = [:]
-  for pair in words(text) {
-    (a, b) = tuple(split(pair, "-"))
-    g[a] = get(g, a) or(#[]) + #[b]
-    g[b] = get(g, b) or(#[]) + #[a]
-  }
-  g
-}
-
-rung = graph(pairs)
+rung = graph(words(rings) |> map { tuple(split(it, "-")) })
 # ANCHOR_END: graph
 
 # ANCHOR: triangles

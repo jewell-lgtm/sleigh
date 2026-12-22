@@ -293,7 +293,7 @@ Ask what the *rest* of the computation needs to know. The number of routes from 
 
 A hundred thousand levels works, and so does three hundred thousand in under a second. At four hundred thousand the interpreter stops with an error that names the function and asks whether a base case is missing, or is tried after the general case. That is nearly always what has happened. Recursion on trees and on halved problems never gets near the limit. Recursion that steps along a very long input one item per call can, and is better as a `fold` or a loop. A memo function meets the same limit the first time it is called on a large argument, because the whole chain of smaller ones is filled in on the way down.
 
-**Speed.** A cache hit still costs a lookup that compares arguments, and the interpreter manages about a million simple operations a second. A hundred thousand states with a small body is comfortable. Ten million is not; look for a smaller state. The size of each argument matters too: a 1600-cell grid passed along as an argument is walked at every lookup. Dynamic programming measures that and shows a way round it.
+**Speed.** A cache hit still costs a lookup that compares arguments, and the interpreter manages about a million simple operations a second. A hundred thousand states with a small body is comfortable. Ten million is not; look for a smaller state. An argument that never changes, such as a grid passed straight through, costs nothing extra however large it is: the cache sees that it is the same value without looking inside. An argument that is rebuilt on every call is compared in full.
 
 ## Exercises
 
