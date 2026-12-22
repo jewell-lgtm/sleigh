@@ -171,6 +171,8 @@ fn run(o: &Opts) -> bool {
             }
         }
     };
+    // time main alone: loading the file and running its tests are not part of the answer's cost
+    let t0 = Instant::now();
     match it.call_named("main", args, &it.globals) {
         Ok(v) => {
             println!("\n{}", v);
