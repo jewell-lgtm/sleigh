@@ -8,3 +8,201 @@ fn pairs(xs) {
 }
 
 fn sumBy(xs, f) = xs |> map(f) |> sum
+
+# ---------- grids ----------
+# A grid is a map from (row, col) to the char there. Rows grow downward.
+
+fn grid(text) = [(r, c): ch for (r, line) in enumerate(lines(text)) for (c, ch) in enumerate(line)]
+
+# (rows, cols)
+fn dims(g) = (max([r for ((r, c), ch) in g]) + 1, max([c for ((r, c), ch) in g]) + 1)
+
+north = (-1, 0)
+east = (0, 1)
+south = (1, 0)
+west = (0, -1)
+dirs4 = [north, east, south, west]
+dirs8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+fn turnRight((dr, dc)) = (dc, -dr)
+fn turnLeft((dr, dc)) = (-dc, dr)
+
+fn neighbors4(p) = [p + d for d in dirs4]
+fn neighbors8(p) = [p + d for d in dirs8]
+# only the neighbours that are cells of g
+fn neighbors4(p) within(g) = [p + d for d in dirs4 if (p + d) in g]
+fn neighbors8(p) within(g) = [p + d for d in dirs8 if (p + d) in g]
+
+# every position holding ch, in reading order
+fn findAll(g, ch) = [p for (p, c) in g if c == ch]
+fn locate(g, ch) = first(findAll(g, ch))
+
+# back to text; missing cells print as spaces
+fn showGrid(g) {
+  (rows, cols) = dims(g)
+  [join([get(g, (r, c)) or(' ') for c in 0..<cols]) for r in 0..<rows] |> join("\n")
+}
+
+# ---------- search ----------
+# Each takes the start and a block giving a node's neighbours. A goal may be a node or a
+# predicate. Searches that find nothing give ().
+
+fn _never(n) = false
+fn _zero(n) = 0
+fn _hits(goal: fn, n) = goal(n)
+fn _hits(goal, n) = goal == n
+
+# (distances, parents, the goal node reached or ())
+fn _bfs(starts, goal, nbrs) {
+  var dist = [s: 0 for s in starts]
+  var prev = [:]
+  var frontier = list(starts)
+  for s in frontier {
+    if _hits(goal, s) { return (dist, prev, s) }
+  }
+  var d = 0
+  while len(frontier) > 0 {
+    d += 1
+    var next = []
+    for n in frontier {
+      for m in nbrs(n) {
+        if !(m in dist) {
+          dist[m] = d
+          prev[m] = n
+          if _hits(goal, m) { return (dist, prev, m) }
+          next += [m]
+        }
+      }
+    }
+    frontier = next
+  }
+  (dist, prev, ())
+}
+
+fn _walk(prev, node) {
+  var out = [node]
+  var cur = node
+  while cur in prev {
+    cur = prev[cur]
+    out += [cur]
+  }
+  reverse(out)
+}
+
+# bfs(start) { neighbours }: map of every reachable node to its step count
+fn bfs(start, nbrs) = _bfs([start], _never, nbrs)[0]
+# the same from several starts at once
+fn bfsFrom(starts, nbrs) = _bfs(starts, _never, nbrs)[0]
+# bfs(start) to(goal) { neighbours }: steps to the goal
+fn bfs(start) to(goal, nbrs) {
+  (dist, _, hit) = _bfs([start], goal, nbrs)
+  if hit == () { () } else { dist[hit] }
+}
+# path(start) to(goal) { neighbours }: the nodes of one shortest path, both ends included
+fn path(start) to(goal, nbrs) {
+  (_, prev, hit) = _bfs([start], goal, nbrs)
+  if hit == () { () } else { _walk(prev, hit) }
+}
+
+# everything reachable from start, as a set
+fn floodfill(start, nbrs) = set(keys(bfs(start, nbrs)))
+
+# the nodes split into connected groups, a list of sets
+fn components(nodes, nbrs) {
+  var seen = #[]
+  var out = []
+  for n in nodes {
+    if !(n in seen) {
+      group = floodfill(n, nbrs)
+      seen += group
+      out += [group]
+    }
+  }
+  out
+}
+
+# nodes in depth-first order
+fn dfs(start, nbrs) {
+  var seen = #[]
+  var order = []
+  visit = { n =>
+    if !(n in seen) {
+      seen += #[n]
+      order += [n]
+      for m in nbrs(n) { visit(m) }
+    }
+  }
+  visit(start)
+  order
+}
+
+# An order in which every node comes after all of needs(node). Assumes there is no cycle.
+fn toposort(nodes, needs) {
+  var seen = #[]
+  var order = []
+  visit = { n =>
+    if !(n in seen) {
+      seen += #[n]
+      for m in needs(n) { visit(m) }
+      order += [n]
+    }
+  }
+  for n in nodes { visit(n) }
+  order
+}
+
+# Weighted search. The block gives (neighbour, cost) pairs; costs must not be negative.
+# The queue is a set of (estimate, cost, node): a set is ordered, so first() is the cheapest.
+fn _dijkstra(start, goal, h, edges) {
+  var dist = [start: 0]
+  var prev = [:]
+  var done = #[]
+  var queue = #[(h(start), 0, start)]
+  while len(queue) > 0 {
+    top = first(queue)
+    queue -= #[top]
+    (_, d, n) = top
+    if n in done { continue }
+    done += #[n]
+    if _hits(goal, n) { return (dist, prev, n) }
+    for (m, w) in edges(n) {
+      nd = d + w
+      if !(m in dist) || nd < dist[m] {
+        dist[m] = nd
+        prev[m] = n
+        queue += #[(nd + h(m), nd, m)]
+      }
+    }
+  }
+  (dist, prev, ())
+}
+
+# dijkstra(start) { [(next, cost), ...] }: map of every reachable node to its cheapest cost
+fn dijkstra(start, edges) = _dijkstra(start, _never, _zero, edges)[0]
+# dijkstra(start) to(goal) { ... }: the cheapest cost to the goal
+fn dijkstra(start) to(goal, edges) {
+  (dist, _, hit) = _dijkstra(start, goal, _zero, edges)
+  if hit == () { () } else { dist[hit] }
+}
+# cheapestPath(start) to(goal) { ... }: (cost, nodes along the way)
+fn cheapestPath(start) to(goal, edges) {
+  (dist, prev, hit) = _dijkstra(start, goal, _zero, edges)
+  if hit == () { () } else { (dist[hit], _walk(prev, hit)) }
+}
+# astar(start) to(goal) by(estimate) { ... }: as dijkstra, steered by an estimate of the
+# remaining cost that must never be too high
+fn astar(start) to(goal) by(h, edges) {
+  (dist, _, hit) = _dijkstra(start, goal, h, edges)
+  if hit == () { () } else { dist[hit] }
+}
+
+# The smallest n in lo..hi for which ok(n) holds, given that ok stays true once it turns true.
+fn bisect(lo, hi, ok) {
+  var a = lo
+  var b = hi
+  while a < b {
+    mid = (a + b) // 2
+    if ok(mid) { b = mid } else { a = mid + 1 }
+  }
+  a
+}

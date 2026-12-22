@@ -1,0 +1,32 @@
+# grids are maps of (row, col) -> char; positions and directions are tuples
+
+maze = "#######
+#S..#.#
+#.#.#.#
+#.#...#
+#.###E#
+#######"
+
+g = grid(maze)
+
+test g[(1, 1)] == 'S'
+test dims(g) == (6, 7)
+test locate(g, 'E') == (4, 5)
+test len(findAll(g, '#')) == 29
+test showGrid(g) == maze
+test (0, 0) in g && !((9, 9) in g)
+
+test neighbors4((1, 1)) == [(0, 1), (1, 2), (2, 1), (1, 0)]
+test neighbors4((0, 0)) within(g) == [(0, 1), (1, 0)]
+test len(neighbors8((2, 2))) == 8
+test turnRight(north) == east && turnLeft(north) == west
+test iterate(north, turnRight) |> nth(4) == north
+
+# a walk: position + direction * steps
+test (1, 1) + east * 2 == (1, 3)
+
+fn open(p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+
+test bfs(locate(g, 'S')) to(locate(g, 'E')) { open(it) } == 7
+test path((1, 1)) to((3, 1)) { open(it) } == [(1, 1), (2, 1), (3, 1)]
+test len(floodfill((1, 1), open)) == 13

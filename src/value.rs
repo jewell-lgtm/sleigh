@@ -70,10 +70,11 @@ impl Env {
         self.set(k, v);
     }
     /// The scope holding the nearest `var` named k.
-    fn var_scope(&self, k: &str) -> Option<&Env> {
+    fn var_scope(&self, k: &str, globals: bool) -> Option<&Env> {
         let mut s = Some(self);
         while let Some(e) = s {
-            if !e.0.muts.borrow().is_empty() && e.0.muts.borrow().contains(k) {
+            let skip = !globals && e.0.parent.is_none() && !Rc::ptr_eq(&e.0, &self.0);
+            if !skip && !e.0.muts.borrow().is_empty() && e.0.muts.borrow().contains(k) {
                 return Some(e);
             }
             s = e.0.parent.as_ref();
@@ -81,8 +82,10 @@ impl Env {
         None
     }
     /// Reassign the nearest `var` named k. Gives the value back if there is none.
+    /// Inside a fn, plain `x = e` never reaches a global var: it would turn every local
+    /// binding into a possible write to someone else's global. `x += e` and `x[i] = e` do reach.
     pub fn assign(&self, k: &str, v: Value) -> Result<(), Value> {
-        match self.var_scope(k) {
+        match self.var_scope(k, false) {
             Some(e) => {
                 e.set(k, v);
                 Ok(())
@@ -92,7 +95,7 @@ impl Env {
     }
     /// Move a `var`'s value out (leaving unit) so it can be updated in place, with the scope to put it back in.
     pub fn take_var(&self, k: &str) -> Option<(Env, Value)> {
-        let e = self.var_scope(k)?;
+        let e = self.var_scope(k, true)?;
         let v = e.0.vars.borrow_mut().insert(k.to_string(), Value::Unit)?;
         Some((e.clone(), v))
     }
