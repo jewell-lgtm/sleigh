@@ -86,6 +86,28 @@ fn is_prime(n: &BigInt) -> bool {
 /// (prime, exponent) pairs by trial division: fine while the second-largest prime factor is below ~1e7
 fn factorize(n: &BigInt) -> Vec<(BigInt, u32)> {
     let mut out = Vec::new();
+    // machine-word fast path: everything a puzzle is likely to ask
+    if let Some(mut m) = n.to_u64() {
+        let mut p = 2u64;
+        while p.saturating_mul(p) <= m {
+            let mut e = 0;
+            while m % p == 0 {
+                m /= p;
+                e += 1;
+            }
+            if e > 0 {
+                out.push((BigInt::from(p), e));
+                if is_prime(&BigInt::from(m)) {
+                    break;
+                }
+            }
+            p += if p == 2 { 1 } else { 2 };
+        }
+        if m > 1 {
+            out.push((BigInt::from(m), 1));
+        }
+        return out;
+    }
     let mut n = n.clone();
     let mut p = BigInt::from(2);
     while &p * &p <= n {

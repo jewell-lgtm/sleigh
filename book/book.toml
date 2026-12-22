@@ -1,0 +1,15 @@
+[book]
+title = "Sleigh for Puzzles"
+description = "The Sleigh language, and how to solve Advent-of-Code-style puzzles with it"
+language = "en"
+src = "src"
+
+[output.html]
+additional-js = ["sleigh-highlight.js"]
+no-section-label = false
+
+[output.html.playground]
+runnable = false
+
+[output.html.search]
+enable = true
