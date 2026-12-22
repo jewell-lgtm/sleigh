@@ -1,0 +1,46 @@
+# Puzzle: lichen
+
+example = "start: grey grey gold
+grey -> green gold
+green -> grey
+gold -> green green"
+
+# ANCHOR: parse
+# (the patches at the start, kind -> what one patch of it becomes)
+fn parse(text) {
+  rows = lines(text)
+  rules = drop(rows, 1) |> map(match { case "{kind:word} -> {after:str}" => (kind, words(after)) })
+  (drop(words(rows[0]), 1), [kind: after for (kind, after) in rules])
+}
+
+test parse(example)[0] == ["grey", "grey", "gold"]
+test parse(example)[1]["gold"] == ["green", "green"]
+# ANCHOR_END: parse
+
+# ANCHOR: slow
+# one list item per patch: only for checking small cases
+fn slow(text, days) {
+  (start, rules) = parse(text)
+  iterate(start) { all => flatMap(all) { rules[it] } } |> nth(days) |> len
+}
+
+test slow(example, 1) == 6
+test slow(example, 10) == 236
+# ANCHOR_END: slow
+
+# ANCHOR: fast
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+
+fn day(pop, rules) = tally([(next, n) for (kind, n) in pop for next in rules[kind]])
+
+fn patches(text, days) {
+  (start, rules) = parse(text)
+  iterate(counts(start)) { day(it, rules) } |> nth(days) |> values |> sum
+}
+
+fn main(input) = patches(input, 200)
+
+test day(["grey": 2, "gold": 1], parse(example)[1]) == ["gold": 2, "green": 4]
+test patches(example, 10) == slow(example, 10)
+test main(example) == 9934993497459164526974922567279090020
+# ANCHOR_END: fast

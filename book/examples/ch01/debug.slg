@@ -1,0 +1,20 @@
+# ANCHOR: print
+fn balanced(jars) = max(jars) <= sum(jars) - max(jars)
+
+fn main(input) = input
+  |> lines
+  |> map(ints)
+  |> filter(balanced)
+  |> print             # shows the list, then hands it on unchanged
+  |> map(sum)
+  |> sum
+
+test main("3 4 5\n10 2 3") == 12
+# ANCHOR_END: print
+
+# ANCHOR: returns
+# print returns its last argument, so it can wrap any expression
+test print(6 * 7) == 42
+test print("total", 6 * 7) == 42
+test trace(6 * 7) == 42
+# ANCHOR_END: returns

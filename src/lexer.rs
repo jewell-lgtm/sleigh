@@ -69,6 +69,20 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             continue;
         }
         let start = i;
+        // 0x1f, 0b1011
+        if c == '0' && matches!(chars.get(i + 1), Some('x' | 'b')) && chars.get(i + 2).is_some_and(|d| d.is_ascii_hexdigit()) {
+            let radix = if chars[i + 1] == 'x' { 16 } else { 2 };
+            i += 2;
+            let ds = i;
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let s: String = chars[ds..i].iter().filter(|c| **c != '_').collect();
+            let n = BigInt::parse_bytes(s.as_bytes(), radix).ok_or_else(|| format!("{}:{}: bad number literal", l0, c0))?;
+            col += i - start;
+            push!(Tok::Int(n), l0, c0);
+            continue;
+        }
         if c.is_ascii_digit() {
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '_') {
                 i += 1;

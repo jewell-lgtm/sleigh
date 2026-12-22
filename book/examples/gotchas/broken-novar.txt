@@ -1,0 +1,8 @@
+fn total(xs) {
+  acc = 0
+  for x in xs {
+    acc = acc + x
+  }
+  acc
+}
+test total([1, 2, 3]) == 6

@@ -1,0 +1,60 @@
+# polygon area, lattice points, and the Fence Walk puzzle
+
+# ANCHOR: shoelace
+fn cross((ax, ay), (bx, by)) = ax * by - ay * bx
+
+# area of a polygon from its corners in order, either way round
+fn area(corners) = abs(sum([cross(p, q) for (p, q) in zip(corners, corners[1..] + [corners[0]])])) / 2
+
+test area([(0, 0), (4, 0), (4, 3), (0, 3)]) == 12
+test area([(0, 0), (4, 0), (0, 3)]) == 6
+test area([(0, 0), (1, 0), (0, 1)]) == 1 / 2
+test area([(0, 0), (4, 0), (4, 4), (2, 1), (0, 4)]) == 10      # a notch cut from the top
+# ANCHOR_END: shoelace
+
+# ANCHOR: pick
+# lattice points on the boundary: each edge contributes gcd(|dx|, |dy|)
+fn onBoundary(corners) = sum([gcd(q[0] - p[0], q[1] - p[1]) for (p, q) in zip(corners, corners[1..] + [corners[0]])])
+
+# Pick's theorem: area == inside + boundary / 2 - 1
+fn inside(corners) = area(corners) - onBoundary(corners) / 2 + 1
+
+test onBoundary([(0, 0), (4, 0), (4, 3), (0, 3)]) == 14
+test inside([(0, 0), (4, 0), (4, 3), (0, 3)]) == 6
+test onBoundary([(0, 0), (4, 0), (0, 3)]) == 8 && inside([(0, 0), (4, 0), (0, 3)]) == 3
+# ANCHOR_END: pick
+
+# ANCHOR: brute
+# counting by hand, for checking: is p strictly inside the triangle (0,0) (4,0) (0,3)?
+fn inTriangle((x, y)) = x > 0 && y > 0 && 3 * x + 4 * y < 12
+
+test count([(x, y) for x in 0..4 for y in 0..3], inTriangle) == 3
+# ANCHOR_END: brute
+
+example = "6 0
+0 3
+-2 2
+-3 0
+-1 -2
+0 -3"
+
+# ANCHOR: walk
+# the corners reached by walking the steps from (0, 0)
+fn corners(steps) = scan(steps) from((0, 0)) { p, d => p + d } |> drop(1)
+
+fn parse(text) = text |> lines |> map(match {
+  case "{dx:int} {dy:int}" => (dx, dy)
+})
+
+fn part1(input) = inside(corners(parse(input)))
+fn part2(input) = inside(corners(parse(input) |> map(_ * 1_000_000)))
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: walk
+
+# ANCHOR: tests
+test corners(parse(example)) == [(6, 0), (6, 3), (4, 5), (1, 5), (0, 3), (0, 0)]
+test area(corners(parse(example))) == 27
+test onBoundary(corners(parse(example))) == 18
+test main(example) == (19, 26999991000001)
+# ANCHOR_END: tests

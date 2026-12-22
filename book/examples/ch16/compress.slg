@@ -1,0 +1,54 @@
+# Coordinate compression, then rectangles. Rectangles are (x1, y1, x2, y2) and cover the
+# cells x1..x2 by y1..y2, both ends included.
+
+# ANCHOR: compress
+fn compress(values) {
+  sorted = list(set(values))
+  [v: i for (i, v) in enumerate(sorted)]
+}
+test compress([1_000_000, 7, 40_000_000_000, 7]) == [7: 0, 1_000_000: 1, 40_000_000_000: 2]
+# ANCHOR_END: compress
+
+# ANCHOR: overlap
+fn overlap((ax1, ay1, ax2, ay2), (bx1, by1, bx2, by2)) {
+  x1 = max(ax1, bx1)
+  y1 = max(ay1, by1)
+  x2 = min(ax2, bx2)
+  y2 = min(ay2, by2)
+  if x1 <= x2 && y1 <= y2 { (x1, y1, x2, y2) } else { () }
+}
+fn area((x1, y1, x2, y2)) = (x2 - x1 + 1) * (y2 - y1 + 1)
+
+test overlap((0, 0, 4, 4), (3, 2, 9, 9)) == (3, 2, 4, 4)
+test overlap((0, 0, 4, 4), (5, 0, 9, 4)) == ()
+test area((3, 2, 4, 4)) == 6
+# ANCHOR_END: overlap
+
+# ANCHOR: union
+fn unionArea(rects) {
+  xs = list(set(flatMap(rects) { x1, y1, x2, y2 => [x1, x2 + 1] }))
+  ys = list(set(flatMap(rects) { x1, y1, x2, y2 => [y1, y2 + 1] }))
+  var total = 0
+  for i in 0..<len(xs) - 1 {
+    for j in 0..<len(ys) - 1 {
+      x = xs[i]
+      y = ys[j]
+      inside = any(rects) { x1, y1, x2, y2 => x1 <= x && x <= x2 && y1 <= y && y <= y2 }
+      if inside { total += (xs[i + 1] - x) * (ys[j + 1] - y) }
+    }
+  }
+  total
+}
+# ANCHOR_END: union
+
+# ANCHOR: uniontests
+tarps = [(0, 0, 4, 4), (3, 2, 9, 9), (20, 20, 20, 20)]
+test unionArea(tarps) == 25 + 56 - 6 + 1
+
+# the slow way: collect every covered cell
+fn cells(rects) = #[(x, y) for (x1, y1, x2, y2) in rects for x in x1..x2 for y in y1..y2]
+test unionArea(tarps) == len(cells(tarps))
+
+far = [(0, 0, 999_999_999, 999_999_999), (500_000_000, 500_000_000, 1_499_999_999, 1_499_999_999)]
+test unionArea(far) == 1_750_000_000_000_000_000
+# ANCHOR_END: uniontests

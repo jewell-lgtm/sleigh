@@ -1,0 +1,57 @@
+# Puzzle: stocking fillers
+
+example = "budget 10
+whistle 3 4
+yoyo 4 5
+marbles 2 3
+kite 5 8
+orange 1 1"
+
+# ANCHOR: parse
+# (budget, [(cost, joy), ...])
+fn parse(text) {
+  [top, ...rest] = lines(text)
+  toys = rest |> map(match {
+    case "{name:word} {cost:int} {j:int}" => (cost, j)
+  })
+  (ints(top)[0], toys)
+}
+
+test parse(example) == (10, [(3, 4), (4, 5), (2, 3), (5, 8), (1, 1)])
+# ANCHOR_END: parse
+
+# ANCHOR: top
+# the most joy from these toys with this much money left
+memo fn joy([], left) = 0
+memo fn joy([(cost, j), ...rest], left) {
+  without = joy(rest, left)
+  if cost > left { without } else { max(without, j + joy(rest, left - cost)) }
+}
+
+fn main(input) {
+  (budget, toys) = parse(input)
+  joy(toys, budget)
+}
+
+test main(example) == 15
+# ANCHOR_END: top
+
+# ANCHOR: up
+# money spent -> most joy for exactly that spend, after each toy in turn
+fn stock(toys, budget) = fold(toys) from([0: 0]) { table, (cost, j) =>
+  merge(table, [spent + cost: got + j for (spent, got) in table if spent + cost <= budget]) with(max)
+}
+
+fn mainUp(input) {
+  (budget, toys) = parse(input)
+  max(values(stock(toys, budget)))
+}
+
+test mainUp(example) == 15
+test stock([(3, 4), (4, 5)], 10) == [0: 0, 3: 4, 4: 5, 7: 9]
+# ANCHOR_END: up
+
+# ANCHOR: same
+many = [(1 + i * 7 % 11, 1 + i * 5 % 13) for i in 1..40]
+test joy(many, 100) == max(values(stock(many, 100)))
+# ANCHOR_END: same

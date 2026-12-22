@@ -1,0 +1,109 @@
+# The paint shop: three blocks, three shapes
+
+# ANCHOR: example
+example = "red: 40
+green: 25
+gold: 8
+
+drum = red 3, gold 1
+kite = green 2, red 2
+star = gold 2
+
+make 5 drum
+make 4 kite
+restock gold 6
+make 3 star
+make 20 kite"
+# ANCHOR_END: example
+
+# ANCHOR: stock
+fn stockOf(block) = [colour: tins for (colour, tins) in matches(block, "(\w+): (\d+)")]
+
+test stockOf("red: 40\ngold: 8") == ["gold": 8, "red": 40]
+# ANCHOR_END: stock
+
+# ANCHOR: recipes
+fn part(text) = match text {
+  case "{colour:word} {tins:int}" => (colour, tins)
+}
+
+fn recipe(line) = match line {
+  case "{toy:word} = {parts:str}" => (toy, split(parts, ", ") |> map(part))
+}
+
+fn recipesOf(block) = [toy: parts for (toy, parts) in block |> lines |> map(recipe)]
+
+test recipe("drum = red 3, gold 1") == ("drum", [("red", 3), ("gold", 1)])
+test recipesOf("star = gold 2")["star"] == [("gold", 2)]
+# ANCHOR_END: recipes
+
+# ANCHOR: orders
+type Order = Make(int, str) | Restock(str, int)
+
+fn order(line) = match line {
+  case "make {n:int} {toy:word}"          => Make(n, toy)
+  case "restock {colour:word} {tins:int}" => Restock(colour, tins)
+}
+
+test order("make 5 drum") == Make(5, "drum")
+test order("restock gold 6") == Restock("gold", 6)
+# ANCHOR_END: orders
+
+# ANCHOR: parse
+fn parse(text) {
+  [stock, recipes, orders] = paragraphs(text)
+  (stockOf(stock), recipesOf(recipes), orders |> lines |> map(order))
+}
+
+test "the example parses into the shapes we expect" {
+  (stock, recipes, orders) = parse(example)
+  len(stock) == 3 && len(recipes) == 3 && len(orders) == 5 && orders[2] == Restock("gold", 6) && recipes["kite"] == [("green", 2), ("red", 2)]
+}
+# ANCHOR_END: parse
+
+# ANCHOR: solve
+fn canMake(stock, parts, n) = all(parts) { colour, tins => stock[colour] >= tins * n }
+
+# (toys made, paint left)
+fn work(text) {
+  (opening, recipes, orders) = parse(text)
+  var stock = opening
+  var made = 0
+  for o in orders {
+    match o {
+      case Restock(colour, tins) => {
+        stock[colour] += tins
+      }
+      case Make(n, toy) if canMake(stock, recipes[toy], n) => {
+        for (colour, tins) in recipes[toy] {
+          stock[colour] -= tins * n
+        }
+        made += n
+      }
+      case Make(_, _) => {}
+    }
+  }
+  (made, stock)
+}
+
+fn part1(text) = work(text)[0]
+
+test part1(example) == 12
+test work(example)[1] == ["gold": 3, "green": 17, "red": 17]
+# ANCHOR_END: solve
+
+# ANCHOR: part2
+fn part2(text) {
+  (_, recipes, _) = parse(text)
+  (_, left) = work(text)
+  possible = [(min([left[colour] // tins for (colour, tins) in parts]), toy) for (toy, parts) in recipes]
+  (n, toy) = max(possible)
+  (toy, n)
+}
+
+test part2(example) == ("kite", 8)
+# ANCHOR_END: part2
+
+# ANCHOR: main
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: main

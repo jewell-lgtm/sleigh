@@ -1,0 +1,52 @@
+# a small machine: the state is (program counter, registers)
+
+source = "set a 1
+set n 10
+add a a
+dec n
+jumpif n -2"
+
+# ANCHOR: parse
+type Op = Set(str, int) | Add(str, str) | Dec(str) | JumpIf(str, int)
+
+fn parse(text) = lines(text) |> map(match {
+  case "set {r:word} {n:int}"     => Set(r, n)
+  case "add {r:word} {s:word}"    => Add(r, s)
+  case "dec {r:word}"             => Dec(r)
+  case "jumpif {r:word} {by:int}" => JumpIf(r, by)
+})
+
+prog = parse(source)
+test prog[4] == JumpIf("n", -2)
+# ANCHOR_END: parse
+
+# ANCHOR: exec
+# one instruction: (pc, registers) -> (pc, registers)
+fn exec(Set(r, n), pc, regs) = (pc + 1, regs + [r: n])
+fn exec(Add(r, s), pc, regs) = (pc + 1, regs + [r: regs[r] + regs[s]])
+fn exec(Dec(r), pc, regs) = (pc + 1, regs + [r: regs[r] - 1])
+fn exec(JumpIf(r, by), pc, regs) = if regs[r] != 0 { (pc + by, regs) } else { (pc + 1, regs) }
+
+fn step(prog, (pc, regs)) = exec(prog[pc], pc, regs)
+
+test step(prog, (0, [:])) == (1, ["a": 1])
+test step(prog, (4, ["a": 2, "n": 9])) == (2, ["a": 2, "n": 9])
+# ANCHOR_END: exec
+
+# ANCHOR: run
+# the machine halts when the program counter leaves the program
+fn run(prog) = iterate((0, [:])) { step(prog, it) } |> find { pc, regs => pc !in 0..<len(prog) }
+
+test run(prog) == (5, ["a": 1024, "n": 0])
+# ANCHOR_END: run
+
+# ANCHOR: forever
+# a program that never halts must revisit a state, and cycle() finds that out
+spin = parse("set a 3
+dec a
+jumpif a -1
+set a 2
+jumpif a -3")
+
+test cycle(iterate((0, [:])) { step(spin, it) }) == (3, 6)
+# ANCHOR_END: forever

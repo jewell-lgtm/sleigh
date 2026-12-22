@@ -1,0 +1,97 @@
+# Crossing the common: a grid where each kind of ground has its own cost
+
+# ANCHOR: input
+example = "S..~~.....
+.#.~~.###.
+.#.:~.#...
+.#.#~.#.#.
+...#~~:.#~
+.#.#.#..#E
+.#.....#.."
+# ANCHOR_END: input
+
+# ANCHOR: moves
+minutes = ['.': 1, ':': 3, '~': 6, 'S': 1, 'E': 1]
+
+fn moves(g, p) = [(q, minutes[g[q]]) for q in neighbors4(p) within(g) if g[q] != '#']
+
+test moves(grid(example), (1, 2)) == [((0, 2), 1), ((1, 3), 6), ((2, 2), 1)]
+# ANCHOR_END: moves
+
+# ANCHOR: solve
+fn main(input) {
+  g = grid(input)
+  dijkstra(locate(g, 'S')) to(locate(g, 'E')) { moves(g, it) }
+}
+
+test main(example) == 27
+# ANCHOR_END: solve
+
+# ANCHOR: bfs
+fn open(g, p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+
+test "fewest steps is a different route" {
+  g = grid(example)
+  bfs(locate(g, 'S')) to(locate(g, 'E')) { open(g, it) } == 14
+}
+# ANCHOR_END: bfs
+
+# ANCHOR: route
+fn draw(input) {
+  g = grid(input)
+  (cost, cells) = cheapestPath(locate(g, 'S')) to(locate(g, 'E')) { moves(g, it) }
+  showGrid(g + [p: 'o' for p in cells])
+}
+# ANCHOR_END: route
+
+test draw(example) == "ooo~~.....
+.#o~~.###.
+.#o:~.#ooo
+.#o#~.#o#o
+..o#~~:o#o
+.#o#.#oo#o
+.#ooooo#.."
+
+# ANCHOR: astar
+var plain = 0
+var guided = 0
+
+test "A* gives the same answer" {
+  g = grid(example)
+  start = locate(g, 'S')
+  goal = locate(g, 'E')
+  a = dijkstra(start) to(goal) {
+    plain += 1
+    moves(g, it)
+  }
+  b = astar(start) to(goal) by(manhattan(_, goal)) {
+    guided += 1
+    moves(g, it)
+  }
+  (a, b) == (27, 27)
+}
+test (plain, guided) == (49, 49)
+# ANCHOR_END: astar
+
+# ANCHOR: both
+fn back(g, p) = [(q, minutes[g[p]]) for q in neighbors4(p) within(g) if g[q] != '#']
+
+fn onBestRoutes(input) {
+  g = grid(input)
+  start = locate(g, 'S')
+  goal = locate(g, 'E')
+  fromStart = dijkstra(start) { moves(g, it) }
+  toGoal = dijkstra(goal) { back(g, it) }
+  best = fromStart[goal]
+  #[p for (p, d) in fromStart if p in toGoal && d + toGoal[p] == best]
+}
+
+test len(onBestRoutes(example)) == 28
+test showGrid(grid(example) + [p: 'o' for p in onBestRoutes(example)]) == "ooo~~.....
+o#o~~.###.
+o#o:~.#ooo
+o#o#~.#o#o
+ooo#~~:o#o
+.#o#.#oo#o
+.#ooooo#.."
+# ANCHOR_END: both

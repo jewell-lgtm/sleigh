@@ -1,0 +1,53 @@
+# puzzle: The Two Pumps
+
+example = "A 3 5, B 7 2, tanks 44 25
+A 9 4, B 2 8, tanks 50 60
+A 17 61, B 84 23, tanks 7870 4296
+A 2 1, B 1 3, tanks 1 8
+A 5 1, B 1 4, tanks 3 12"
+
+# ANCHOR: cramer
+# solve  a * x + b * y == e
+#        c * x + d * y == f
+# gives (x, y), or () when the two equations do not pin down one point
+fn solve2(a, b, c, d, e, f) {
+  det = a * d - b * c
+  if det == 0 { return () }
+  ((e * d - b * f) / det, (a * f - e * c) / det)
+}
+
+test solve2(2, 3, 1, -1, 8, 1) == (11 / 5, 6 / 5)
+test solve2(1, 2, 2, 4, 3, 6) == ()
+# ANCHOR_END: cramer
+
+# ANCHOR: strokes
+fn isCount(x) = den(x) == 1 && x >= 0
+
+# strokes of each pump, or () when no whole number of strokes fills both tanks exactly
+fn strokes([a, c, b, d, e, f]) {
+  s = solve2(a, b, c, d, e, f)
+  if s == () { return () }
+  (x, y) = s
+  if isCount(x) && isCount(y) { (x, y) } else { () }
+}
+# ANCHOR_END: strokes
+
+# ANCHOR: parts
+fn total(orders) = orders |> map(strokes) |> filter { it != () } |> map { x, y => x + y } |> sum
+
+fn part1(input) = total(input |> lines |> map(ints))
+
+fn scale([a, c, b, d, e, f], k) = [a, c, b, d, e * k, f * k]
+
+fn part2(input) = total(input |> lines |> map(ints) |> map { scale(it, pow(10, 12)) })
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: parts
+
+# ANCHOR: tests
+test strokes([3, 5, 7, 2, 44, 25]) == (3, 5)
+test strokes([9, 4, 2, 8, 50, 60]) == ()          # 35/8 and 85/16
+test strokes([2, 1, 1, 3, 1, 8]) == ()            # -1 and 3
+test strokes([5, 1, 1, 4, 3, 12]) == (0, 3)
+test main(example) == (135, 144687500000000)
+# ANCHOR_END: tests

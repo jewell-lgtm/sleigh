@@ -1,0 +1,67 @@
+# cycle detection and topological order
+
+# ANCHOR: graph
+needs = [
+  "sleigh": ["runners", "seat", "paint"],
+  "runners": ["steel"],
+  "seat": ["planks", "cushion"],
+  "paint": ["seat", "runners"],
+  "cushion": [],
+  "planks": [],
+  "steel": [],
+]
+# ANCHOR_END: graph
+
+# ANCHOR: cycle
+fn findCycle(nodes, nbrs) {
+  var done = #[]
+  visit = { n, trail =>
+    if n in trail { return trail[indexOf(trail, n)..] }
+    if n !in done {
+      for m in nbrs(n) { visit(m, trail + [n]) }
+      done += #[n]
+    }
+  }
+  for n in nodes { visit(n, []) }
+  ()
+}
+
+test findCycle(keys(needs)) { needs[it] } == ()
+
+loopy = needs + ["steel": ["paint"]]
+test findCycle(keys(loopy)) { loopy[it] } == ["paint", "runners", "steel"]
+# ANCHOR_END: cycle
+
+# ANCHOR: topo
+test toposort(["sleigh"]) { needs[it] }
+  == ["steel", "runners", "planks", "cushion", "seat", "paint", "sleigh"]
+# ANCHOR_END: topo
+
+# ANCHOR: kahn
+fn buildOrder(needs) {
+  var waiting = [n: len(deps) for (n, deps) in needs]
+  var unlocks = [n: [] for n in keys(needs)]
+  for (n, deps) in needs {
+    for d in deps { unlocks[d] += [n] }
+  }
+  var ready = heap([n for (n, k) in waiting if k == 0])
+  var order = []
+  while len(ready) > 0 {
+    n = pop(ready)
+    order += [n]
+    for m in unlocks[n] {
+      waiting[m] -= 1
+      if waiting[m] == 0 { push(ready, m) }
+    }
+  }
+  order
+}
+
+test buildOrder(needs) == ["cushion", "planks", "seat", "steel", "runners", "paint", "sleigh"]
+test len(buildOrder(loopy)) < len(loopy)
+# ANCHOR_END: kahn
+
+# toposort does not notice a cycle: it hands back an order that cannot be right
+# ANCHOR: silent
+test len(toposort(keys(loopy)) { loopy[it] }) == 7
+# ANCHOR_END: silent

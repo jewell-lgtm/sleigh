@@ -1,0 +1,68 @@
+# ANCHOR: forms
+# one expression: use =
+fn double(n) = n * 2
+
+# several steps: use a block; its last expression is the result
+fn hypotenuseSquared(a, b) {
+  aa = a * a
+  bb = b * b
+  aa + bb
+}
+
+test double(21) == 42
+test hypotenuseSquared(3, 4) == 25
+# ANCHOR_END: forms
+
+# ANCHOR: literals
+# one clause per case; a literal in the parameter list matches only that value
+fn legs("robin") = 2
+fn legs("reindeer") = 4
+fn legs("spider") = 8
+fn legs(other) = 0
+
+test legs("reindeer") == 4
+test legs("snowman") == 0
+# ANCHOR_END: literals
+
+# ANCHOR: order
+# the literal clause wins wherever it is written
+fn price(item) = 10
+fn price("bell") = 3
+
+test price("bell") == 3 && price("drum") == 10
+# ANCHOR_END: order
+
+# ANCHOR: patterns
+# a tuple or list pattern takes the argument apart
+fn swap((a, b)) = (b, a)
+fn area((w, h)) = w * h
+fn firstTwo([a, b, ...rest]) = (a, b)
+
+test swap((1, 2)) == (2, 1)
+test area((3, 4)) == 12
+test firstTwo([7, 8, 9, 10]) == (7, 8)
+
+# _ ignores a parameter
+fn second(_, b) = b
+test second(1, 2) == 2
+# ANCHOR_END: patterns
+
+# ANCHOR: guards
+# a guard is a condition on a clause; clauses are tried in order
+fn grade(score) if score >= 90 = "gold"
+fn grade(score) if score >= 50 = "silver"
+fn grade(score) = "coal"
+
+test [grade(95), grade(60), grade(12)] == ["gold", "silver", "coal"]
+# ANCHOR_END: guards
+
+# ANCHOR: typed
+# a typed parameter matches only values of that kind
+fn size(n: int) = n
+fn size(s: str) = len(s)
+fn size(xs: list) = sum([size(x) for x in xs])
+
+test size(5) == 5
+test size("sled") == 4
+test size([5, "sled", [1, "ab"]]) == 12
+# ANCHOR_END: typed

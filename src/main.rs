@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use value::Value;
 
+/// Tree-walking recursion is deep. The stack is only reserved address space until it is touched.
+const STACK_BYTES: usize = 8 << 30;
+
 const USAGE: &str = "usage: sleigh <file.slg> [input.txt | -] [--watch] [--test]
        sleigh lsp        language server on stdin/stdout, for editors
 
@@ -52,7 +55,7 @@ fn main() {
     let opts = Opts { file, input, watch, test_only, diag };
     // tree-walking recursion is deep: run on a thread with a big stack
     let child = std::thread::Builder::new()
-        .stack_size(1 << 30)
+        .stack_size(STACK_BYTES)
         .spawn(move || {
             if opts.file == Path::new("lsp") {
                 lsp::serve()
@@ -161,7 +164,7 @@ fn run(o: &Opts) -> bool {
         let inp = input_path(o);
         let text = if inp == Path::new("-") { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(&inp) };
         match text {
-            Ok(s) => vec![Value::str(s.trim_end_matches('\n'))],
+            Ok(s) => vec![Value::str(s.replace("\r\n", "\n").trim_end_matches('\n'))],
             Err(_) => {
                 println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
                 return true;

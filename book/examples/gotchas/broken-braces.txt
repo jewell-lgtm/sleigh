@@ -1,0 +1,5 @@
+fn main() {
+  n = 5
+  print("n is {n}")
+  "move 3" == "move {n:int}"
+}

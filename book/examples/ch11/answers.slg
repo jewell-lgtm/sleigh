@@ -1,0 +1,68 @@
+# Chapter 11 answers
+
+# ANCHOR: ex1
+type Parcel = Gift(int) | Box(int, list)
+
+# how many boxes deep the most deeply wrapped gift is; 0 if there is no gift at all
+fn deepest(Gift(_)) = 0
+fn deepest(Box(_, inside)) {
+  below = [deepest(x) for x in inside if gifts(x) > 0]
+  if below == [] { 0 } else { 1 + max(below) }
+}
+
+fn gifts(Gift(_)) = 1
+fn gifts(Box(_, inside)) = sum(map(inside, gifts))
+
+sack = Box(2, [Gift(5), Box(1, [Gift(3), Gift(4)]), Box(1, [Box(1, [Box(1, [])])])])
+
+test deepest(sack) == 2
+test deepest(Gift(1)) == 0
+test deepest(Box(1, [Box(1, [])])) == 0
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# the slab just laid is part of the state: it limits what may come next
+memo fn pave(0, slabs, prev) = 1
+memo fn pave(n, slabs, prev) = sum([pave(n - s, slabs, s) for s in slabs if s <= n && s != prev])
+
+test pave(4, [1, 2], 0) == 1            # only 1 2 1
+test pave(6, [1, 2, 3], 0) == 8
+test pave(60, [1, 2, 3], 0) == 1294051547
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn prove(w) if w % 3 == 0 = [w // 3, w // 3, w // 3]
+fn prove(w) if w % 2 == 0 = [w // 2, w // 2 + 1]
+fn prove(w) = [w + 1]
+
+memo fn heft(w, 0) = w
+memo fn heft(w, hours) = sum([heft(v, hours - 1) for v in prove(w)])
+
+fn main(input) = ints(input) |> map(heft(_, 60)) |> sum
+
+test heft(7, 2) == 9                    # 7 -> 8 -> 4 5
+test main("7 12") == 22316725603932
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+type Expr = Num(int) | Add(Expr, Expr) | Mul(Expr, Expr) | Neg(Expr)
+
+# tidy the children first, then look at what is left
+fn simplify(Add(a, b)) = tidy(Add(simplify(a), simplify(b)))
+fn simplify(Mul(a, b)) = tidy(Mul(simplify(a), simplify(b)))
+fn simplify(Neg(a)) = tidy(Neg(simplify(a)))
+fn simplify(e) = e
+
+fn tidy(Add(Num(0), e)) = e
+fn tidy(Add(e, Num(0))) = e
+fn tidy(Mul(Num(0), e)) = Num(0)
+fn tidy(Mul(e, Num(0))) = Num(0)
+fn tidy(Mul(Num(1), e)) = e
+fn tidy(Mul(e, Num(1))) = e
+fn tidy(Neg(Neg(e))) = e
+fn tidy(e) = e
+
+test simplify(Add(Num(0), Mul(Num(1), Num(7)))) == Num(7)
+test simplify(Mul(Add(Num(0), Num(0)), Neg(Num(3)))) == Num(0)
+test simplify(Neg(Neg(Add(Num(2), Num(3))))) == Add(Num(2), Num(3))
+# ANCHOR_END: ex4

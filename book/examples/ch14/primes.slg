@@ -1,0 +1,55 @@
+# primes, factors and divisors
+
+# ANCHOR: trial
+# trial division: only divisors up to the square root need checking
+fn isPrimeSlow(n) = n > 1 && all(2..sqrt(n)) { n % it != 0 }
+
+# prime factors, smallest first, repeated as often as they divide n
+fn factors(n) {
+  var rest = n
+  var out = []
+  var p = 2
+  while p * p <= rest {
+    while rest % p == 0 {
+      out += [p]
+      rest = rest // p
+    }
+    p += 1
+  }
+  if rest > 1 { out += [rest] }
+  out
+}
+
+test filter(1..30, isPrimeSlow) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+test factors(360) == [2, 2, 2, 3, 3, 5]
+test factors(97) == [97]
+# ANCHOR_END: trial
+
+# ANCHOR: builtins
+test primes(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+test len(primes(100_000)) == 9592
+test isPrime(1_000_000_007) && !isPrime(1)
+test isPrime(pow(2, 89) - 1)
+test factorize(360) == [(2, 3), (3, 2), (5, 1)]
+test divisors(28) == [1, 2, 4, 7, 14, 28]
+# ANCHOR_END: builtins
+
+# ANCHOR: sigma
+# number of divisors and sum of divisors, straight from the factorisation
+fn tau(n) = product([e + 1 for (p, e) in factorize(n)])
+fn sigma(n) = product([(pow(p, e + 1) - 1) // (p - 1) for (p, e) in factorize(n)])
+
+test tau(28) == len(divisors(28)) && sigma(28) == sum(divisors(28))
+test all(1..500) { tau(it) == len(divisors(it)) && sigma(it) == sum(divisors(it)) }
+
+# 30! has far too many divisors to list in a hurry; the formulas do not care
+big = product(1..30)
+test tau(big) == 2332800
+test sigma(big) == 1661684017916976317002970027596800
+# ANCHOR_END: sigma
+
+# ANCHOR: perfect
+fn isPerfect(n) = sigma(n) == 2 * n
+
+test filter(1..10000, isPerfect) == [6, 28, 496, 8128]
+# ANCHOR_END: perfect

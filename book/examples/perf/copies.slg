@@ -1,0 +1,133 @@
+# Benchmark: when does growing a collection copy it?
+# Run as:  echo "append 20000" | sleigh copies.slg -
+# Double n: a time that doubles is in-place, a time that quadruples is copying every step.
+
+# ANCHOR: inplace
+fn append(n) {
+  var xs = []
+  for i in 0..<n {
+    xs += [i]                  # sole owner: grows in place
+  }
+  len(xs)
+}
+
+fn rebuild(n) {
+  var xs = []
+  for i in 0..<n {
+    xs = xs + [i]              # builds a new list from the old one
+  }
+  len(xs)
+}
+# ANCHOR_END: inplace
+
+# ANCHOR: shared
+fn snapshot(n) {
+  var xs = []
+  var last = []
+  for i in 0..<n {
+    last = xs                  # a second reference to the same list...
+    xs += [i]                  # ...so this append has to copy first
+  }
+  len(xs) + len(last)
+}
+
+fn grow(xs, x) = xs + [x]
+
+fn viaFn(n) {
+  var xs = []
+  for i in 0..<n {
+    xs = grow(xs, i)           # the caller still holds xs during the call
+  }
+  len(xs)
+}
+
+fn viaFold(n) = len(fold(0..<n) from([]) { acc, i => acc + [i] })
+# ANCHOR_END: shared
+
+# ANCHOR: maps
+fn mapSet(n) {
+  var m = [:]
+  for i in 0..<n {
+    m[i] = i
+  }
+  len(m)
+}
+
+fn mapPlus(n) {
+  var m = [:]
+  for i in 0..<n {
+    m = m + [i: i]
+  }
+  len(m)
+}
+
+fn mapPlusEq(n) {
+  var m = [:]
+  for i in 0..<n {
+    m += [i: i]
+  }
+  len(m)
+}
+
+fn mapIterate(n) = len(iterate([:]) { m => m + [len(m): 0] } |> nth(n))
+
+fn setPlusEq(n) {
+  var s = #[]
+  for i in 0..<n {
+    s += #[i]
+  }
+  len(s)
+}
+
+fn setPlus(n) {
+  var s = #[]
+  for i in 0..<n {
+    s = s + #[i]
+  }
+  len(s)
+}
+# ANCHOR_END: maps
+
+# ANCHOR: nested
+fn groups(n) {
+  var m = [k: [] for k in 0..<10]
+  for i in 0..<n {
+    m[i % 10] += [i]           # a list inside a map
+  }
+  len(m[0])
+}
+
+fn cells(n) {
+  var xs = repeat(0, n)
+  for i in 0..<n {
+    xs[i] = i
+  }
+  xs[-1]
+}
+# ANCHOR_END: nested
+
+fn run(mode, n) = match mode {
+  case "append" => append(n)
+  case "rebuild" => rebuild(n)
+  case "snapshot" => snapshot(n)
+  case "via-fn" => viaFn(n)
+  case "via-fold" => viaFold(n)
+  case "map-set" => mapSet(n)
+  case "map-plus" => mapPlus(n)
+  case "map-pluseq" => mapPlusEq(n)
+  case "map-iterate" => mapIterate(n)
+  case "set-pluseq" => setPlusEq(n)
+  case "set-plus" => setPlus(n)
+  case "groups" => groups(n)
+  case "cells" => cells(n)
+}
+
+fn main(input) {
+  [mode, n] = words(input)
+  run(mode, int(n))
+}
+
+test [run(m, 50) for m in ["append", "rebuild", "via-fn", "via-fold"]] == repeat(50, 4)
+test run("snapshot", 50) == 99
+test [run(m, 50) for m in ["map-set", "map-plus", "map-pluseq", "map-iterate", "set-pluseq", "set-plus"]] == repeat(50, 6)
+test run("groups", 50) == 5 && run("cells", 50) == 49

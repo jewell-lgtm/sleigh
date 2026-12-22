@@ -1,0 +1,17 @@
+# ANCHOR: add
+# sign is built into the interpreter: a clause of yours is tried first,
+# and the built-in still answers whatever yours does not match
+fn sign(word: str) = if word == "minus" { -1 } else { 1 }
+
+test sign("minus") == -1 && sign("plus") == 1
+test sign(-5) == -1 && sign(0) == 0
+# ANCHOR_END: add
+
+# ANCHOR: replace
+# pairs is written in Sleigh, in the prelude, where it gives every unordered pair:
+#   pairs([1, 2, 3]) would be [(1, 2), (1, 3), (2, 3)]
+# defining it here replaces that definition outright
+fn pairs(xs) = [(a, b) for [a, b] in windows(xs, 2)]
+
+test pairs([1, 2, 3]) == [(1, 2), (2, 3)]
+# ANCHOR_END: replace

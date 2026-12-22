@@ -1,0 +1,48 @@
+# puzzle: The Lap Counter
+
+example = "track 5 start 2 speed 3
+track 7 start 3 speed 2
+track 11 start 9 speed 4
+track 13 start 1 speed 6"
+
+# ANCHOR: parse
+fn parse(text) = text |> lines |> map(match {
+  case "track {n:int} start {s:int} speed {v:int}" => (n, s, v)
+})
+# ANCHOR_END: parse
+
+# ANCHOR: slow
+# the honest simulation: fine for the example, hopeless for real track lengths
+fn slow(runners) = find(0..) { t => all(runners) { n, s, v => (s + v * t) % n == 0 } }
+# ANCHOR_END: slow
+
+# ANCHOR: part1
+# (s + t) % n == 0   means   t % n == -s % n
+fn part1(input) = first(crt([(-s % n, n) for (n, s, _) in parse(input)]))
+# ANCHOR_END: part1
+
+# ANCHOR: part2
+# (s + v * t) % n == 0   means   t % n == -s / v, and dividing is multiplying by the inverse
+fn gateTimes((n, s, v)) = (-s * inverse(v) mod(n) % n, n)
+
+fn part2(input) = first(crt(parse(input) |> map(gateTimes)))
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: part2
+
+# ANCHOR: tests
+test gateTimes((5, 2, 3)) == (1, 5)
+test main(example) == (1663, 4461)
+test slow(parse(example)) == 4461
+test slow([(n, s, 1) for (n, s, _) in parse(example)]) == 1663
+# ANCHOR_END: tests
+
+# ANCHOR: big
+bigTracks = "track 1000003 start 17 speed 5
+track 1000033 start 999 speed 7
+track 1000037 start 123456 speed 11
+track 1000039 start 4 speed 13
+track 1000081 start 77777 speed 2"
+
+test part2(bigTracks) == 901135298488614852894895018458
+# ANCHOR_END: big

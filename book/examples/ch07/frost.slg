@@ -1,0 +1,71 @@
+# Puzzle: frost on the pane
+
+# ANCHOR: input
+example = "......
+..**..
+.*..*.
+..*...
+......"
+# ANCHOR_END: input
+
+# ANCHOR: rule
+# what a cell becomes, given what it is and how many of its eight neighbours are frosted
+fn rule('*', n) = if n in 1..3 { '*' } else { '.' }
+fn rule('.', n) = if n == 2 { '*' } else { '.' }
+# ANCHOR_END: rule
+
+# ANCHOR: dense
+fn frosted(g, p) = len([q for q in neighbors8(p) within(g) if g[q] == '*'])
+
+fn tick(g) = [p: rule(ch, frosted(g, p)) for (p, ch) in g]
+
+fn part1(text) {
+  final = iterate(grid(text), tick) |> nth(4)
+  len(findAll(final, '*'))
+}
+
+test showGrid(tick(grid(example))) == "..**..
+.****.
+.*..*.
+.***..
+......"
+test part1(example) == 12
+# ANCHOR_END: dense
+
+# ANCHOR: sparse
+# the same rule on a pane with no edges: only the frosted cells are stored
+fn grow(cells) {
+  votes = counts(flatMap(cells, neighbors8))
+  #[p for (p, n) in votes if n == 2 || (p in cells && n in 1..3)]
+}
+
+fn part2(text) {
+  start = set(findAll(grid(text), '*'))
+  len(iterate(start, grow) |> nth(4))
+}
+
+test part2(example) == 30
+# ANCHOR_END: sparse
+
+# ANCHOR: agree
+# away from the edges the two versions agree
+test set(findAll(tick(grid(example)), '*')) == grow(set(findAll(grid(example), '*')))
+# ANCHOR_END: agree
+
+# ANCHOR: box
+fn box(cells) {
+  rows = [r for (r, c) in cells]
+  cols = [c for (r, c) in cells]
+  ((min(rows), min(cols)), (max(rows), max(cols)))
+}
+
+fn show(cells) {
+  ((r0, c0), (r1, c1)) = box(cells)
+  [join([if (r, c) in cells { '*' } else { '.' } for c in c0..c1]) for r in r0..r1] |> join("\n")
+}
+
+test box(#[(2, -1), (-3, 4)]) == ((-3, -1), (2, 4))
+test show(#[(2, -1), (3, 1)]) == "*..\n..*"
+# ANCHOR_END: box
+
+fn main(input) = (part1(input), part2(input))

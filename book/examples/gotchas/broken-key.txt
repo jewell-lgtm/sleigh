@@ -1,0 +1,7 @@
+fn main() {
+  var seen = [:]
+  for w in words("a b a") {
+    seen[w] += 1
+  }
+  seen
+}

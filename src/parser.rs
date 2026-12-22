@@ -274,6 +274,7 @@ impl Parser {
         let t = self.advance();
         Ok(match t {
             Tok::Ident(n) if n == "_" => Pat::Wild,
+            Tok::Ident(n) if n == "true" || n == "false" => Pat::Bool(n == "true"),
             Tok::Ident(n) if is_upper(&n) => {
                 let mut args = Vec::new();
                 if *self.peek() == Tok::LParen && self.adjacent() {
@@ -338,6 +339,9 @@ impl Parser {
                         match self.advance() {
                             Tok::Ident(n) => rest = Some(n),
                             _ => return self.err("expected name after '...'"),
+                        }
+                        if *self.peek() != Tok::RBracket {
+                            return self.err("'...rest' must come last in a list pattern");
                         }
                     } else {
                         ps.push(self.pattern(allow_typed)?);
@@ -428,6 +432,16 @@ impl Parser {
             }
         }
         let line = self.line();
+        // `pattern = value`: tried first, so constructors and `[first, ...rest]` can be taken apart too
+        let save = self.pos;
+        if let Ok(pat) = self.pattern(false) {
+            if *self.peek() == Tok::Eq && !matches!(pat, Pat::Int(_) | Pat::Str(_) | Pat::Char(_) | Pat::Bool(_)) {
+                self.advance();
+                self.skip_nl();
+                return Ok(Stmt::Let(pat, self.expr()?));
+            }
+        }
+        self.pos = save;
         let e = self.expr()?;
         let op = match self.peek() {
             Tok::Eq => None,
@@ -459,11 +473,16 @@ impl Parser {
     fn binary(&mut self, min: u8) -> PResult<Expr> {
         let mut l = self.unary()?;
         loop {
-            // a `|>` at the start of the next line continues the expression
-            if *self.peek() == Tok::Newline && min <= PIPE_PREC {
+            // A binary operator at the start of the next line continues the expression: `|>`, `&&`,
+            // `==`, `+` ... but not `-` or `!`, which could just as well begin a new statement.
+            if *self.peek() == Tok::Newline {
                 let save = self.pos;
                 self.skip_nl();
-                if !self.is_op("|>") {
+                let continues = match self.peek() {
+                    Tok::Op(op) => op != "-" && op != "!" && bin_prec(op).is_some_and(|p| p >= min),
+                    _ => false,
+                };
+                if !continues {
                     self.pos = save;
                     break;
                 }
@@ -509,7 +528,7 @@ impl Parser {
     fn starts_expr(&self) -> bool {
         match self.peek() {
             Tok::Int(_) | Tok::Str(_) | Tok::Char(_) | Tok::LParen | Tok::LBracket | Tok::HashBracket => true,
-            Tok::Ident(s) => !is_kw(s) || s == "true" || s == "false" || s == "match" || s == "if",
+            Tok::Ident(s) => !is_kw(s) || s == "true" || s == "false",
             Tok::Op(o) => o == "-" || o == "!",
             _ => false,
         }
@@ -626,9 +645,10 @@ impl Parser {
                 params.push(Pat::Var(n.clone()));
                 *a = Expr::Var(n, line);
             } else if contains_ph(a) {
-                let n = self.fresh();
-                let body = replace_ph(a.clone(), &n);
-                *a = Expr::Lambda(Rc::new(Lambda { params: vec![Pat::Var(n)], body }));
+                // each `_` is the next parameter: `_ + 1` takes one, `_ + _` takes two
+                let mut names = Vec::new();
+                let body = replace_ph(a.clone(), &mut names, &mut self.ph_counter);
+                *a = Expr::Lambda(Rc::new(Lambda { params: names.into_iter().map(Pat::Var).collect(), body }));
             }
         }
         let call = match target {
@@ -881,6 +901,11 @@ impl Parser {
         Ok(Expr::If { cond: Box::new(cond), then: Box::new(then), els })
     }
 
+    fn case_pattern(&mut self) -> PResult<Pat> {
+        let typed = !matches!(self.peek(), Tok::Str(_));
+        self.pattern(typed)
+    }
+
     fn match_expr(&mut self, line: usize) -> PResult<Expr> {
         let subject_less = *self.peek() == Tok::LBrace;
         let subject = if subject_less {
@@ -905,10 +930,11 @@ impl Parser {
                 return self.err("expected 'case'");
             }
             self.advance();
-            let mut pats = vec![self.pattern(false)?];
+            // `case n: int` is a typed pattern; after a string pattern the ':' names its captures instead
+            let mut pats = vec![self.case_pattern()?];
             while self.is_op("|") {
                 self.advance();
-                pats.push(self.pattern(false)?);
+                pats.push(self.case_pattern()?);
             }
             let mut binds = Vec::new();
             if *self.peek() == Tok::Colon {
@@ -974,17 +1000,32 @@ fn contains_ph(e: &Expr) -> bool {
     }
 }
 
-fn replace_ph(e: Expr, n: &str) -> Expr {
-    let r = |b: Box<Expr>| Box::new(replace_ph(*b, n));
+/// Swap each `_` for a fresh parameter name, left to right, collecting the names.
+fn replace_ph(e: Expr, names: &mut Vec<String>, counter: &mut usize) -> Expr {
+    let mut r = |b: Box<Expr>| Box::new(replace_ph(*b, names, counter));
     match e {
-        Expr::Placeholder => Expr::Var(n.to_string(), 0),
-        Expr::BinOp { op, l, r: rr, line } => Expr::BinOp { op, l: r(l), r: r(rr), line },
+        Expr::Placeholder => {
+            *counter += 1;
+            let n = format!("__p{}", counter);
+            names.push(n.clone());
+            Expr::Var(n, 0)
+        }
+        Expr::BinOp { op, l, r: rr, line } => {
+            let l = r(l);
+            Expr::BinOp { op, l, r: r(rr), line }
+        }
         Expr::Unary { op, e, line } => Expr::Unary { op, e: r(e), line },
-        Expr::Index { e, idx, line } => Expr::Index { e: r(e), idx: r(idx), line },
-        Expr::Pipe { l, r: rr, line } => Expr::Pipe { l: r(l), r: r(rr), line },
-        Expr::Tuple(xs) => Expr::Tuple(xs.into_iter().map(|x| replace_ph(x, n)).collect()),
-        Expr::List(xs) => Expr::List(xs.into_iter().map(|x| replace_ph(x, n)).collect()),
-        Expr::Set(xs) => Expr::Set(xs.into_iter().map(|x| replace_ph(x, n)).collect()),
+        Expr::Index { e, idx, line } => {
+            let e = r(e);
+            Expr::Index { e, idx: r(idx), line }
+        }
+        Expr::Pipe { l, r: rr, line } => {
+            let l = r(l);
+            Expr::Pipe { l, r: r(rr), line }
+        }
+        Expr::Tuple(xs) => Expr::Tuple(xs.into_iter().map(|x| replace_ph(x, names, counter)).collect()),
+        Expr::List(xs) => Expr::List(xs.into_iter().map(|x| replace_ph(x, names, counter)).collect()),
+        Expr::Set(xs) => Expr::Set(xs.into_iter().map(|x| replace_ph(x, names, counter)).collect()),
         other => other,
     }
 }

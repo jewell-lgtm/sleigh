@@ -1,0 +1,30 @@
+# subset sums and knapsacks: the table is a set or a map
+
+# ANCHOR: sums
+# every total you can make from some of the weights
+fn sums(ws) = fold(ws) from(#[0]) { made, w => made + #[t + w for t in made] }
+
+test sums([3, 5, 9]) == #[0, 3, 5, 8, 9, 12, 14, 17]
+test 11 !in sums([3, 5, 9])
+# ANCHOR_END: sums
+
+# ANCHOR: capped
+# the same, forgetting totals over the cap as soon as they appear
+fn sumsUpTo(ws, cap) = fold(ws) from(#[0]) { made, w => made + #[t + w for t in made if t + w <= cap] }
+
+test max(sumsUpTo([3, 5, 9], 13)) == 12
+test len(sumsUpTo(list(1..60), 100)) == 101
+# ANCHOR_END: capped
+
+# ANCHOR: values
+# items are (weight, worth). the table maps a total weight to the best worth at that weight
+fn pack(items, cap) = fold(items) from([0: 0]) { table, (w, v) =>
+  merge(table, [t + w: got + v for (t, got) in table if t + w <= cap]) with(max)
+}
+
+loot = [(3, 4), (4, 5), (2, 3), (5, 8)]
+
+test pack(loot, 7) == [0: 0, 2: 3, 3: 4, 4: 5, 5: 8, 6: 8, 7: 11]
+test max(values(pack(loot, 7))) == 11
+test max(values(pack(loot, 9))) == 13
+# ANCHOR_END: values

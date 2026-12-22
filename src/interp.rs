@@ -26,7 +26,12 @@ pub struct Interp {
     pub tests: Vec<(Option<String>, Expr, usize)>,
     /// value carried by a `return` on its way up to the enclosing fn
     ret: RefCell<Option<Value>>,
+    /// how many fn calls are in progress, to stop runaway recursion with an error instead of a crash
+    depth: std::cell::Cell<usize>,
 }
+
+/// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
+const MAX_DEPTH: usize = 400_000;
 
 // Control flow rides the error channel as sentinels no real message can equal.
 const BREAK: &str = "\0break";
@@ -44,7 +49,7 @@ fn spec(p: &Pat) -> u32 {
         Pat::List(..) | Pat::Tuple(_) => 2,
         Pat::Ctor(_, args) => 3 + args.iter().map(spec).sum::<u32>(),
         Pat::StrPat(_) => 3,
-        Pat::Int(_) | Pat::Str(_) | Pat::Char(_) => 5,
+        Pat::Int(_) | Pat::Str(_) | Pat::Char(_) | Pat::Bool(_) => 5,
     }
 }
 
@@ -65,6 +70,7 @@ impl Interp {
             globals: Env::root(),
             tests: Vec::new(),
             ret: RefCell::new(None),
+            depth: std::cell::Cell::new(0),
         }
     }
 
@@ -105,7 +111,7 @@ impl Interp {
         }
         // most specific overload first (stable: source order breaks ties)
         for d in self.fns.values_mut() {
-            d.clauses.sort_by_key(|c| std::cmp::Reverse(c.params.iter().map(spec).sum::<u32>() + c.guard.is_some() as u32));
+            d.clauses.sort_by_key(|c| std::cmp::Reverse(c.params.iter().map(spec).sum::<u32>() + if c.guard.is_some() { 3 } else { 0 }));
         }
         let g = self.globals.clone();
         for s in stmts {
@@ -524,6 +530,8 @@ impl Interp {
         if self.fns.contains_key(name) {
             return match self.try_dispatch(name, &args)? {
                 Some(v) => Ok(v),
+                // your overloads add to a built-in of the same name instead of hiding it
+                None if crate::builtins::exists(name) => crate::builtins::call(self, name, args),
                 None => Err(format!(
                     "no overload of '{}' matches ({})",
                     name.replace(':', " "),
@@ -572,7 +580,17 @@ impl Interp {
                     continue;
                 }
             }
-            let r = match self.eval(&c.body, &scope) {
+            if self.depth.get() >= MAX_DEPTH {
+                return Err(format!(
+                    "recursion went {} calls deep in '{}': is a base case missing, or tried after the general case?",
+                    MAX_DEPTH,
+                    name.replace(':', " ")
+                ));
+            }
+            self.depth.set(self.depth.get() + 1);
+            let result = self.eval(&c.body, &scope);
+            self.depth.set(self.depth.get() - 1);
+            let r = match result {
                 Err(e) if e == RETURN => self.ret.borrow_mut().take().unwrap_or(Value::Unit),
                 Err(e) if e == BREAK || e == CONTINUE => return Err("break/continue outside a loop".into()),
                 r => r?,
@@ -600,7 +618,7 @@ impl Interp {
                     // a single tuple argument may be spread over several params
                     let args = if ps.len() > 1 && args.len() == 1 {
                         match &args[0] {
-                            Value::Tuple(t) if t.len() == ps.len() => t.to_vec(),
+                            Value::Tuple(t) | Value::List(t) if t.len() == ps.len() => t.to_vec(),
                             _ => args,
                         }
                     } else {
@@ -619,7 +637,13 @@ impl Interp {
                         scope.set(&k, v);
                     }
                 }
-                self.eval(&c.lambda.body, &scope)
+                if self.depth.get() >= MAX_DEPTH {
+                    return Err(format!("recursion went {} calls deep in a block", MAX_DEPTH));
+                }
+                self.depth.set(self.depth.get() + 1);
+                let r = self.eval(&c.lambda.body, &scope);
+                self.depth.set(self.depth.get() - 1);
+                r
             }
             Value::Func(n) => self.call_global(n, args),
             Value::Map(m) if args.len() == 1 => {
@@ -643,6 +667,10 @@ impl Interp {
         Ok(match (op, l, r) {
             ("==", a, b) => Bool(a == b),
             ("!=", a, b) => Bool(a != b),
+            (op @ ("<" | ">" | "<=" | ">="), a, b) if a.rank() != b.rank() => {
+                let hint = if matches!(a, Bool(_)) { " (comparisons do not chain: write a < b && b < c)" } else { "" };
+                return Err(format!("cannot order a {} against a {} with {}{}", a.type_name(), b.type_name(), op, hint));
+            }
             ("<", a, b) => Bool(a < b),
             (">", a, b) => Bool(a > b),
             ("<=", a, b) => Bool(a <= b),
@@ -735,6 +763,13 @@ impl Interp {
             ("*", Tuple(a), k @ (Int(_) | Frac(..))) | ("*", k @ (Int(_) | Frac(..)), Tuple(a)) => {
                 Tuple(Rc::new(a.iter().map(|x| self.binop("*", x.clone(), k.clone())).collect::<R<_>>()?))
             }
+            // divide or wrap every component: by one number, or component by component
+            (op @ ("/" | "//" | "%"), Tuple(a), k @ (Int(_) | Frac(..))) => {
+                Tuple(Rc::new(a.iter().map(|x| self.binop(op, x.clone(), k.clone())).collect::<R<_>>()?))
+            }
+            (op @ ("//" | "%"), Tuple(a), Tuple(b)) if a.len() == b.len() => {
+                Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop(op, x.clone(), y.clone())).collect::<R<_>>()?))
+            }
             ("&", Int(a), Int(b)) => Int(a & b),
             ("|", Int(a), Int(b)) => Int(a | b),
             ("^", Int(a), Int(b)) => Int(a ^ b),
@@ -751,6 +786,18 @@ impl Interp {
 
     fn index(&self, v: &Value, i: &Value) -> R<Value> {
         match (v, i) {
+            // xs[1..3], xs[2..]: a slice, clipped to what is there
+            (Value::List(_) | Value::Tuple(_) | Value::Str(_), Value::Range(lo, hi)) => {
+                let xs = self.iter(v)?;
+                let clip = |n: &BigInt| n.to_usize().unwrap_or(if n.is_negative() { 0 } else { usize::MAX }).min(xs.len());
+                let (a, b) = (clip(lo), hi.as_ref().map_or(xs.len(), clip));
+                let part = xs[a..b.max(a)].to_vec();
+                Ok(match v {
+                    Value::Str(_) => Value::str(&part.iter().map(|c| c.to_string()).collect::<String>()),
+                    Value::Tuple(_) => Value::Tuple(Rc::new(part)),
+                    _ => Value::list(part),
+                })
+            }
             (Value::List(xs), Value::Int(n)) | (Value::Tuple(xs), Value::Int(n)) => {
                 let len = xs.len() as i64;
                 let n = n.to_i64().unwrap_or(i64::MAX);
@@ -761,8 +808,13 @@ impl Interp {
                 Ok(xs[k as usize].clone())
             }
             (Value::Str(s), Value::Int(n)) => {
-                let n = n.to_usize().ok_or("bad index")?;
-                s.chars().nth(n).map(Value::Char).ok_or_else(|| format!("index {} out of bounds", n))
+                let len = s.chars().count() as i64;
+                let n = n.to_i64().unwrap_or(i64::MAX);
+                let k = if n < 0 { len + n } else { n };
+                if k < 0 || k >= len {
+                    return Err(format!("index {} out of bounds (len {})", n, len));
+                }
+                Ok(Value::Char(s.chars().nth(k as usize).unwrap()))
             }
             (Value::Map(m), k) => m.get(k).cloned().ok_or_else(|| format!("key {:?} not in map", k)),
             _ => Err(format!("cannot index {} with {}", v.type_name(), i.type_name())),
@@ -821,6 +873,11 @@ impl Interp {
             Pat::Int(i) => matches!(v, Value::Int(j) if i == j),
             Pat::Str(s) => matches!(v, Value::Str(t) if **t == **s),
             Pat::Char(c) => matches!(v, Value::Char(d) if c == d),
+            Pat::Bool(b) => matches!(v, Value::Bool(d) if b == d),
+            // a misspelt constructor would otherwise just never match
+            Pat::Ctor(n, _) if !self.ctors.contains_key(n) => {
+                return Err(format!("unknown constructor '{}' in a pattern", n));
+            }
             Pat::Ctor(n, ps) => match v {
                 Value::Variant(m, args) if **m == **n && args.len() == ps.len() => {
                     for (p, a) in ps.iter().zip(args.iter()) {
@@ -833,6 +890,7 @@ impl Interp {
                 _ => false,
             },
             Pat::Tuple(ps) => match v {
+                Value::Unit => ps.is_empty(),
                 Value::Tuple(xs) if xs.len() == ps.len() => {
                     for (p, x) in ps.iter().zip(xs.iter()) {
                         if !self.match_pat(p, x, b)? {

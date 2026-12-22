@@ -1,0 +1,11 @@
+fn each(xs, visit) {
+  for x in xs { visit(x) }
+  "each finished"
+}
+
+fn firstBig(xs) {
+  r = each(xs) { if it > 2 { return it } }
+  ("carried on with", r)
+}
+
+fn main() = firstBig([1, 5, 9])

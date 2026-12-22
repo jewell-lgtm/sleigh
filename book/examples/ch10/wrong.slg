@@ -1,0 +1,18 @@
+# fewest roads is not the same as fewest minutes
+
+# ANCHOR: roads
+roads = [
+  "depot": [("mill", 9), ("farm", 2)],
+  "farm": [("inn", 3), ("quay", 8)],
+  "inn": [("mill", 1), ("quay", 4)],
+  "mill": [("quay", 6)],
+  "quay": [],
+]
+# ANCHOR_END: roads
+
+# ANCHOR: bfs
+fn next(n) = [m for (m, minutes) in roads[n]]
+
+test path("depot") to("mill") { next(it) } == ["depot", "mill"]
+test cheapestPath("depot") to("mill") { roads[it] } == (6, ["depot", "farm", "inn", "mill"])
+# ANCHOR_END: bfs

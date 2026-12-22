@@ -1,0 +1,97 @@
+# breadth-first search written out, then the builtin that does the same
+
+# ANCHOR: edges
+tunnels = "gate-forge
+gate-stable
+forge-mill
+stable-mill
+stable-pond
+mill-loft
+loft-tower
+cellar-vault"
+
+# each line joins two huts; record it under both
+fn adjacency(text) {
+  var adj = [:]
+  for line in lines(text) {
+    [a, b] = split(line, "-")
+    adj[a] = get(adj, a) or([]) + [b]
+    adj[b] = get(adj, b) or([]) + [a]
+  }
+  adj
+}
+
+adj = adjacency(tunnels)
+
+test adj["mill"] == ["forge", "stable", "loft"]
+test adj["tower"] == ["loft"]
+test len(adj) == 9
+# ANCHOR_END: edges
+
+# ANCHOR: byhand
+fn distances(start, nbrs) {
+  var dist = [start: 0]
+  var frontier = [start]
+  var d = 0
+  while len(frontier) > 0 {
+    d += 1
+    var next = []
+    for n in frontier {
+      for m in nbrs(n) {
+        if m !in dist {
+          dist[m] = d
+          next += [m]
+        }
+      }
+    }
+    frontier = next
+  }
+  dist
+}
+
+fromGate = distances("gate") { adj[it] }
+
+test fromGate["mill"] == 2
+test fromGate["tower"] == 4
+test "cellar" !in fromGate                       # no tunnel leads there
+test len(fromGate) == 7
+# ANCHOR_END: byhand
+
+# ANCHOR: same
+test bfs("gate") { adj[it] } == fromGate
+# ANCHOR_END: same
+
+# ANCHOR: forms
+test bfs("gate") to("tower") { adj[it] } == 4
+test bfs("gate") to("vault") { adj[it] } == ()                 # not reachable
+test bfs("gate") to { startsWith(it, "l") } { adj[it] } == 3   # the goal as a test
+test path("gate") to("tower") { adj[it] } == ["gate", "forge", "mill", "loft", "tower"]
+test path("gate") to("vault") { adj[it] } == ()
+test floodfill("cellar") { adj[it] } == #["cellar", "vault"]
+test bfsFrom(["tower", "pond"]) { adj[it] }["mill"] == 2
+test components(keys(adj)) { adj[it] } |> map(len) == [2, 7]
+# ANCHOR_END: forms
+
+# ANCHOR: levels
+# how many huts are at each distance: the distance map turned inside out
+test counts(values(fromGate)) == [0: 1, 1: 2, 2: 2, 3: 1, 4: 1]
+test max(values(fromGate)) == 4
+test [hut for (hut, d) in fromGate if d == 2] == ["mill", "pond"]
+# ANCHOR_END: levels
+
+# ANCHOR: oneway
+# one-way links: record each line once only
+fn oneWay(text) {
+  var adj = [:]
+  for line in lines(text) {
+    [a, b] = split(line, "-")
+    adj[a] = get(adj, a) or([]) + [b]
+  }
+  adj
+}
+
+chutes = oneWay(tunnels)
+
+test bfs("gate") to("tower") { get(chutes, it) or([]) } == 4
+test bfs("tower") to("gate") { get(chutes, it) or([]) } == ()
+# ANCHOR_END: oneway

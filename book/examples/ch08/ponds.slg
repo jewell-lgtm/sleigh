@@ -1,0 +1,80 @@
+# Puzzle: the frozen ponds
+
+# ANCHOR: input
+example = "..~~....H.
+.~~~..~...
+..~...~~..
+H.....~...
+...~~.....
+J..~~~..~."
+# ANCHOR_END: input
+
+g = grid(example)
+
+# ANCHOR: fill
+# the water cells joined to p, where p is water
+fn pond(g, p) = floodfill(p) { [q for q in neighbors4(it) within(g) if g[q] == '~'] }
+
+test len(pond(g, (0, 2))) == 6
+test pond(g, (5, 8)) == #[(5, 8)]
+test (1, 6) !in pond(g, (0, 2))
+# ANCHOR_END: fill
+
+# ANCHOR: ponds
+fn ponds(g) = components(findAll(g, '~')) { [q for q in neighbors4(it) within(g) if g[q] == '~'] }
+
+fn part1(text) = len(ponds(grid(text)))
+
+test part1(example) == 4
+test ponds(g) |> map(len) == [6, 4, 5, 1]
+# ANCHOR_END: ponds
+
+# ANCHOR: shore
+# one unit of shoreline for every side of a water cell that does not face water in the same pond
+fn shore(cells) = len([q for p in cells for q in neighbors4(p) if q !in cells])
+
+fn part2(text) = shore(maxBy(ponds(grid(text)), len))
+
+test shore(#[(0, 0)]) == 4
+test shore(#[(0, 0), (0, 1)]) == 6
+test part2(example) == 12
+# ANCHOR_END: shore
+
+# ANCHOR: byhand
+# what components does, written out
+fn regions(nodes, nbrs) {
+  var seen = #[]
+  var out = []
+  for n in nodes {
+    if n !in seen {
+      region = floodfill(n, nbrs)
+      seen += region
+      out += [region]
+    }
+  }
+  out
+}
+
+test regions(findAll(g, '~')) { [q for q in neighbors4(it) within(g) if g[q] == '~'] } == ponds(g)
+# ANCHOR_END: byhand
+
+# ANCHOR: huts
+# walking on land: how far is each cell from the nearest hut?
+fn land(g, p) = [q for q in neighbors4(p) within(g) if g[q] != '~']
+
+toHut = bfsFrom(findAll(g, 'H')) { land(g, it) }
+
+test toHut[(3, 0)] == 0 && toHut[(0, 8)] == 0
+test toHut[(5, 0)] == 2
+test max(values(toHut)) == 7
+test [p for (p, d) in toHut if d == 7] == [(5, 6)]
+# ANCHOR_END: huts
+
+# ANCHOR: jetty
+# several starts, one goal: search once, backwards, from the goal
+fromJetty = bfs(locate(g, 'J')) { land(g, it) }
+
+test findAll(g, 'H') |> map { fromJetty[it] } == [13, 2]
+# ANCHOR_END: jetty
+
+fn main(input) = (part1(input), part2(input))

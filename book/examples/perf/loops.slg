@@ -1,0 +1,73 @@
+# Benchmark: bare loops, function calls, and the same sum written six ways.
+# Run as:  echo "while 1000000" | sleigh loops.slg -
+
+# ANCHOR: loops
+fn whileLoop(n) {
+  var i = 0
+  var total = 0
+  while i < n {
+    total += i
+    i += 1
+  }
+  total
+}
+
+fn forLoop(n) {
+  var total = 0
+  for i in 0..<n {
+    total += i
+  }
+  total
+}
+# ANCHOR_END: loops
+
+# ANCHOR: calls
+fn add(a, b) = a + b
+
+fn callLoop(n) {
+  var total = 0
+  for i in 0..<n {
+    total = add(total, i)
+  }
+  total
+}
+
+fn fib(n) = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+# ANCHOR_END: calls
+
+# ANCHOR: squares
+fn squaresLoop(n) {
+  var total = 0
+  for x in 1..n {
+    total += x * x
+  }
+  total
+}
+fn squaresFold(n) = fold(1..n) from(0) { acc, x => acc + x * x }
+fn squaresComp(n) = sum([x * x for x in 1..n])
+fn squaresMap(n) = 1..n |> map { it * it } |> sum
+fn squaresFormula(n) = n * (n + 1) * (2 * n + 1) // 6
+# ANCHOR_END: squares
+
+fn run(mode, n) = match mode {
+  case "while" => whileLoop(n)
+  case "for" => forLoop(n)
+  case "call" => callLoop(n)
+  case "fib" => fib(n)
+  case "sq-loop" => squaresLoop(n)
+  case "sq-fold" => squaresFold(n)
+  case "sq-comp" => squaresComp(n)
+  case "sq-map" => squaresMap(n)
+  case "sum-range" => sum(1..n)
+  case "sq-formula" => squaresFormula(n)
+}
+
+fn main(input) {
+  [mode, n] = words(input)
+  run(mode, int(n))
+}
+
+test whileLoop(100) == 4950 && forLoop(100) == 4950 && callLoop(100) == 4950
+test fib(15) == 610
+test [run(m, 50) for m in ["sq-loop", "sq-fold", "sq-comp", "sq-map", "sq-formula"]] == repeat(42925, 5)
+test run("sum-range", 100) == 5050

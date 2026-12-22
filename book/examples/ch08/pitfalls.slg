@@ -1,0 +1,55 @@
+# things that go wrong
+
+links = ["a": ["b", "c"], "b": ["a", "d"], "c": ["a", "d"], "d": ["b", "c"], "z": []]
+
+# ANCHOR: head
+fn reachable(start, goal) {
+  steps = bfs(start) to(goal) { links[it] }
+  if steps == () { "no way" } else { str(steps) + " steps" }
+}
+
+test reachable("a", "d") == "2 steps"
+test reachable("a", "z") == "no way"
+# ANCHOR_END: head
+
+# ANCHOR: headarg
+# or pass the block as an ordinary last argument, inside the brackets
+fn near(start, goal) = if bfs(start) to(goal, { links[it] }) == 1 { "next door" } else { "further" }
+
+test near("a", "b") == "next door"
+# ANCHOR_END: headarg
+
+# ANCHOR: unit
+test bfs("a") to("z") { links[it] } == ()
+test path("a") to("z") { links[it] } == ()
+test "z" !in bfs("a") { links[it] }               # the distance map just lacks the key
+# ANCHOR_END: unit
+
+# ANCHOR: values
+# any value can be a node: here a set of the lamps that are lit
+# a move toggles one lamp and its right-hand neighbour
+fn toggle(lit, i) = (lit - #[i, i + 1]) + (#[i, i + 1] - lit)
+
+fn presses(lit) = [toggle(lit, i) for i in 0..2]
+
+test toggle(#[0, 1], 1) == #[0, 2]
+test bfs(#[]) to(#[0, 1, 2, 3]) { presses(it) } == 2
+test bfs(#[]) to(#[0]) { presses(it) } == ()      # lamps change two at a time
+# ANCHOR_END: values
+
+# ANCHOR: exact
+# "exactly n steps" is not a distance question: you may walk back and forth
+fn after(start, n, nbrs) = iterate(#[start]) { cells => #[q for p in cells for q in nbrs(p)] } |> nth(n)
+
+test after("a", 2) { links[it] } == #["a", "d"]
+test [node for (node, d) in bfs("a") { links[it] } if d == 2] == ["d"]
+# ANCHOR_END: exact
+
+# ANCHOR: explode
+# the number of states is what you pay for: positions times everything else in the state
+fn walk((r, c)) = [(r + dr, c + dc) for (dr, dc) in dirs4 if (r + dr) in 0..<20 && (c + dc) in 0..<20]
+fn walkWithFlags((p, flags)) = [(q, flags) for q in walk(p)] + [(p, (flags + 1) % 8)]
+
+test len(bfs((0, 0)) { walk(it) }) == 400
+test len(bfs(((0, 0), 0)) { walkWithFlags(it) }) == 3200
+# ANCHOR_END: explode

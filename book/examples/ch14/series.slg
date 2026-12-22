@@ -1,0 +1,45 @@
+# closed forms instead of loops
+
+# ANCHOR: tri
+fn triangle(n) = n * (n + 1) // 2
+
+test triangle(100) == sum(1..100)
+test triangle(1_000_000_000_000) == 500000000000500000000000
+# ANCHOR_END: tri
+
+# ANCHOR: arith
+# n terms starting at `first`, each `step` more than the last: n times the average term
+fn arithmetic(first, step, n) = n * (2 * first + (n - 1) * step) // 2
+
+test arithmetic(5, 3, 4) == 5 + 8 + 11 + 14
+test arithmetic(7, -2, 1000) == sum([7 - 2 * i for i in 0..<1000])
+# ANCHOR_END: arith
+
+# ANCHOR: geo
+# first + first * r + ... (n terms), for r != 1
+fn geometric(first, r, n) = first * (pow(r, n) - 1) // (r - 1)
+
+test geometric(3, 2, 5) == 3 + 6 + 12 + 24 + 48
+test geometric(1, 10, 6) == 111111
+
+# the same mod a prime: divide by multiplying with the inverse
+fn geometricMod(first, r, n, m) = first * (pow(r, n) mod(m) - 1) * inverse(r - 1) mod(m) % m
+
+test geometricMod(3, 2, 5, 1_000_000_007) == 93
+test geometricMod(1, 10, pow(10, 18), 1_000_000_007) == 666666938
+# ANCHOR_END: geo
+
+# ANCHOR: squares
+fn sumSquares(n) = n * (n + 1) * (2 * n + 1) // 6
+
+test sumSquares(10) == sum([i * i for i in 1..10])
+# ANCHOR_END: squares
+
+# ANCHOR: between
+# whole numbers in lo..hi that are multiples of k
+fn multiples(lo, hi, k) = hi // k - (lo - 1) // k
+
+test multiples(1, 100, 7) == 14
+test multiples(-10, 10, 5) == 5
+test multiples(10, 1_000_000_000_000_000_000, 7) == 142857142857142856
+# ANCHOR_END: between

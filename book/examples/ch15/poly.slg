@@ -1,0 +1,44 @@
+# fitting a polynomial through sample points
+
+# ANCHOR: diffs
+fn differences(xs) = [b - a for [a, b] in windows(xs, 2)]
+
+# the next value of a sequence that some polynomial generates
+fn extend(xs) = if all(xs, _ == 0) { 0 } else { last(xs) + extend(differences(xs)) }
+
+test differences([1, 4, 9, 16, 25]) == [3, 5, 7, 9]
+test extend([1, 4, 9, 16, 25]) == 36
+test extend([2, 9, 28, 65, 126]) == 217            # n ** 3 + 1
+test extend(reverse([2, 9, 28, 65, 126])) == 1     # backwards: the value before the first
+# ANCHOR_END: diffs
+
+# ANCHOR: degree
+# how many rounds of differences until nothing is left: one more than the degree
+fn degree(xs) = if all(xs, _ == 0) { -1 } else { 1 + degree(differences(xs)) }
+
+test degree([5, 5, 5]) == 0 && degree([1, 4, 9, 16, 25]) == 2 && degree([2, 9, 28, 65, 126]) == 3
+# ANCHOR_END: degree
+
+# ANCHOR: lagrange
+# the value at x of the one polynomial of lowest degree through the given (x, y) points
+fn lagrange(points, x) = sum([y * product([(x - xj) / (xi - xj) for (xj, _) in points if xj != xi]) for (xi, y) in points])
+
+squares = [(0, 0), (1, 1), (2, 4)]
+test lagrange(squares, 3) == 9 && lagrange(squares, 1 / 2) == 1 / 4
+test lagrange(squares, pow(10, 20)) == pow(10, 40)
+
+# the samples need not be evenly spaced, and fractions pass straight through
+test lagrange([(1, 1 / 2), (3, 9 / 2), (10, 50)], 7) == 49 / 2
+# ANCHOR_END: lagrange
+
+# ANCHOR: frost
+# frost spreads from one cell to its four neighbours every minute
+fn frosted(minutes) = len(iterate(#[(0, 0)]) { s => s + #[q for p in s for q in neighbors4(p)] } |> nth(minutes))
+
+samples = [(t, frosted(t)) for t in 0..3]
+
+test samples == [(0, 1), (1, 5), (2, 13), (3, 25)]
+test degree([y for (_, y) in samples]) == 2
+test lagrange(take(samples, 3), 3) == 25           # three points predict the fourth
+test lagrange(take(samples, 3), 1_000_000_000) == 2000000002000000001
+# ANCHOR_END: frost

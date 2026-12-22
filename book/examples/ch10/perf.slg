@@ -1,0 +1,31 @@
+# counting heap traffic on a 60 by 60 field with uneven costs
+
+fn field(size, p) = [(q, 1 + (p[0] * 7 + p[1] * 3 + q[0] * 5 + q[1] * 11) % 6) for q in neighbors4(p)
+                     if q[0] in 0..<size && q[1] in 0..<size]
+
+var pops = 0
+var pushes = 0
+
+fn counted(start, edges) {
+  var dist = [start: 0]
+  var done = #[]
+  var queue = heap([(0, start)])
+  while len(queue) > 0 {
+    (d, n) = pop(queue)
+    pops += 1
+    if n in done { continue }
+    done += #[n]
+    for (m, w) in edges(n) {
+      nd = d + w
+      if m !in dist || nd < dist[m] {
+        dist[m] = nd
+        push(queue, (nd, m))
+        pushes += 1
+      }
+    }
+  }
+  dist
+}
+
+test counted((0, 0)) { field(60, it) } == dijkstra((0, 0)) { field(60, it) }
+test (pops, pushes) == (4781, 4780)

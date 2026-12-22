@@ -1,0 +1,93 @@
+# while, for, break, continue, return
+
+# ANCHOR: for
+test "for takes any sequence and any pattern" {
+  var out = []
+  for n in 1..3 { out += [n] }
+  for c in "ab" { out += [c] }
+  for (name, qty) in ["nails": 40, "glue": 3] { out += [name] }
+  for (i, word) in enumerate(["x", "y"]) { out += [i] }
+  out == [1, 2, 3, 'a', 'b', "glue", "nails", 0, 1]
+}
+# ANCHOR_END: for
+
+# ANCHOR: endless
+fn firstStack(limit) {
+  var total = 0
+  var layers = 0
+  for n in 1.. {
+    total += n * n
+    if total > limit {
+      layers = n
+      break
+    }
+  }
+  layers
+}
+
+test firstStack(100) == 7
+# ANCHOR_END: endless
+
+# ANCHOR: continue
+fn usable(planks) {
+  var total = 0
+  for p in planks {
+    if p < 30 { continue }
+    if p > 200 { break }
+    total += p
+  }
+  total
+}
+
+test usable([50, 10, 80, 250, 60]) == 130
+# ANCHOR_END: continue
+
+# ANCHOR: return
+fn firstRepeat(xs) {
+  var seen = #[]
+  for x in xs {
+    if x in seen { return x }
+    seen += #[x]
+  }
+  ()
+}
+
+test firstRepeat(words("ivy ash elm ash ivy")) == "ash"
+test firstRepeat([1, 2, 3]) == ()
+# ANCHOR_END: return
+
+# ANCHOR: blockreturn
+fn firstHeavy(rows) {
+  rows |> map { row =>
+    if sum(row) > 10 { return row }
+  }
+  []
+}
+
+test firstHeavy([[1, 2], [9, 4], [20]]) == [9, 4]
+test firstHeavy([[1]]) == []
+# ANCHOR_END: blockreturn
+
+# ANCHOR: head
+fn anyOverfull(shelves, limit) {
+  for shelf in shelves {
+    if any(shelf, _ > limit) { return true }
+  }
+  false
+}
+
+test anyOverfull([[1, 2], [3, 9]], 5)
+test !anyOverfull([[1, 2], [3, 4]], 5)
+# ANCHOR_END: head
+
+# ANCHOR: snapshot
+test "a for loop walks the list as it was" {
+  var queue = [1, 2, 3]
+  var visited = []
+  for x in queue {
+    if x == 1 { queue += [4] }
+    visited += [x]
+  }
+  visited == [1, 2, 3] && queue == [1, 2, 3, 4]
+}
+# ANCHOR_END: snapshot

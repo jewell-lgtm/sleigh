@@ -1,0 +1,53 @@
+# Switching boxes of cells on and off. A box is (x1, x2, y1, y2, z1, z2), ends included.
+
+# ANCHOR: box
+fn volume((x1, x2, y1, y2, z1, z2)) = (x2 - x1 + 1) * (y2 - y1 + 1) * (z2 - z1 + 1)
+
+fn cut((a1, a2, b1, b2, c1, c2), (d1, d2, e1, e2, f1, f2)) {
+  box = (max(a1, d1), min(a2, d2), max(b1, e1), min(b2, e2), max(c1, f1), min(c2, f2))
+  (x1, x2, y1, y2, z1, z2) = box
+  if x1 <= x2 && y1 <= y2 && z1 <= z2 { box } else { () }
+}
+# ANCHOR_END: box
+
+# ANCHOR: signed
+# steps: a list of (on, box). The answer is how many cells are on at the end.
+fn lit(steps) {
+  var signed = []                       # (box, +1 or -1)
+  for (on, box) in steps {
+    var extra = []
+    for (old, sign) in signed {
+      shared = cut(box, old)
+      if shared != () { extra += [(shared, -sign)] }
+    }
+    if on { extra += [(box, 1)] }
+    signed += extra
+  }
+  signed |> map { box, sign => sign * volume(box) } |> sum
+}
+# ANCHOR_END: signed
+
+# ANCHOR: tests
+steps = [
+  (true, (0, 3, 0, 3, 0, 3)),
+  (true, (2, 5, 2, 5, 2, 5)),
+  (false, (1, 2, 1, 2, 0, 9)),
+  (true, (2, 2, 2, 2, 2, 2))
+]
+
+# the slow way: a set of cells
+fn slow(steps) {
+  var cells = #[]
+  for (on, (x1, x2, y1, y2, z1, z2)) in steps {
+    box = #[(x, y, z) for x in x1..x2 for y in y1..y2 for z in z1..z2]
+    if on { cells += box } else { cells -= box }
+  }
+  len(cells)
+}
+
+test lit(take(steps, 2)) == 64 + 64 - 8
+test lit(steps) == slow(steps)
+test lit(steps) == 103
+test lit([(true, (0, 99_999, 0, 99_999, 0, 99_999)), (false, (0, 99_999, 0, 99_999, 1, 99_999))])
+  |> str == "10000000000"
+# ANCHOR_END: tests

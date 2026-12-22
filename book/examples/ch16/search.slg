@@ -1,0 +1,33 @@
+# Binary search over an answer with bisect.
+
+# ANCHOR: bisect
+# bisect(lo, hi) gives the smallest n in lo..hi where the block is true, or hi if none is
+test bisect(0, 1000) { it * it >= 500 } == 23
+test bisect(0, 10) { it > 99 } == 10
+# ANCHOR_END: bisect
+
+# ANCHOR: trips
+# Parcels go out in the order given. How many sleighs of this capacity does that take?
+fn trips(parcels, capacity) {
+  var used = 1
+  var load = 0
+  for p in parcels {
+    if load + p > capacity {
+      used += 1
+      load = 0
+    }
+    load += p
+  }
+  used
+}
+
+# the smallest capacity that needs at most `limit` sleighs
+fn smallestSleigh(parcels, limit) =
+  bisect(max(parcels), sum(parcels)) { trips(parcels, it) <= limit }
+
+parcels = [7, 2, 5, 10, 8, 3, 3, 6]
+test trips(parcels, 14) == 4 && trips(parcels, 13) == 5
+test smallestSleigh(parcels, 4) == 14
+test smallestSleigh(parcels, 1) == 44
+test smallestSleigh(parcels, 8) == 10
+# ANCHOR_END: trips

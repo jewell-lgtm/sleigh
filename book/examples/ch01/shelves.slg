@@ -1,0 +1,26 @@
+# The stocktake: add up the balanced shelves.
+
+example = "3 4 5
+10 2 3
+6 6
+1 1 9 2"
+
+# ANCHOR: balanced
+# a shelf is balanced when its heaviest jar weighs no more than all the others together
+fn balanced(jars) = max(jars) <= sum(jars) - max(jars)
+
+test balanced([3, 4, 5])
+test !balanced([10, 2, 3])
+test balanced([6, 6])
+# ANCHOR_END: balanced
+
+# ANCHOR: main
+fn main(input) = input
+  |> lines
+  |> map(ints)
+  |> filter(balanced)
+  |> map(sum)
+  |> sum
+
+test main(example) == 24
+# ANCHOR_END: main

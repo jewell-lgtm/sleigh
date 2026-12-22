@@ -9,6 +9,7 @@ pub enum Pat {
     Int(BigInt),
     Str(String),
     Char(char),
+    Bool(bool),
     Ctor(String, Vec<Pat>), // App(d), Oct
     Tuple(Vec<Pat>),
     List(Vec<Pat>, Option<String>), // [a, b, ...rest]

@@ -1,0 +1,75 @@
+# Puzzle: the brass weights. Three choices per weight, by recursion, with pruning.
+
+# ANCHOR: parse
+fn parse(text) = text |> lines |> map(match {
+  case "{parcel:int}: {rest}" => (parcel, ints(rest))
+})
+# ANCHOR_END: parse
+
+# ANCHOR: plain
+# need: what the weights still have to add up to, counting the parcel's own pan as minus
+fn canWeighPlain(need, []) = need == 0
+fn canWeighPlain(need, ws) {
+  w = ws[0]
+  rest = drop(ws, 1)
+  canWeighPlain(need - w, rest) || canWeighPlain(need + w, rest) || canWeighPlain(need, rest)
+}
+# ANCHOR_END: plain
+
+# ANCHOR: pruned
+var calls = 0
+
+fn canWeigh(need, ws) {
+  calls += 1
+  if need == 0 { return true }                  # leave the rest in the box
+  if abs(need) > sum(ws) { return false }       # even all of them cannot close the gap
+  w = ws[0]
+  rest = drop(ws, 1)
+  canWeigh(need - w, rest) || canWeigh(need + w, rest) || canWeigh(need, rest)
+}
+# ANCHOR_END: pruned
+
+# ANCHOR: ways
+fn ways(need, ws) {
+  if abs(need) > sum(ws) { return 0 }
+  if len(ws) == 0 { return 1 }                  # need must be 0 to get here
+  w = ws[0]
+  rest = drop(ws, 1)
+  ways(need - w, rest) + ways(need + w, rest) + ways(need, rest)
+}
+# ANCHOR_END: ways
+
+# ANCHOR: solve
+fn part1(text) = parse(text) |> count { parcel, ws => canWeigh(parcel, ws) }
+fn part2(text) = parse(text) |> map { parcel, ws => ways(parcel, ws) } |> sum
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: solve
+
+# ANCHOR: tests
+example = "5: 1 3 9
+13: 1 3 9
+6: 4 4 2
+7: 2 4 8
+20: 1 3 9"
+
+test parse(example)[0] == (5, [1, 3, 9])
+test canWeigh(5, [1, 3, 9])                     # 9 against the parcel with 1 and 3
+test canWeigh(6, [4, 4, 2]) && !canWeigh(7, [2, 4, 8]) && !canWeigh(20, [1, 3, 9])
+test part1(example) == 3
+test ways(6, [4, 4, 2]) == 3                    # either 4 with the 2, or 4 + 4 - 2
+test part2(example) == 5
+
+rows = parse(example)
+test all(rows) { parcel, ws => canWeigh(parcel, ws) == canWeighPlain(parcel, ws) }
+
+# how many calls one question costs
+fn tried(need, ws) {
+  before = calls
+  canWeigh(need, ws)
+  calls - before
+}
+test tried(5000, list(1..12)) == 1              # hopeless from the first look
+test tried(1, repeat(2, 7)) == 1660             # odd from evens: little to prune on
+test tried(40, list(1..12)) < 100
+# ANCHOR_END: tests

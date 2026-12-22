@@ -1,0 +1,4 @@
+# no parameter: main reads what it wants itself
+fn main() = stdin() |> words |> len
+
+test words("to the  loft\nand back") |> len == 5

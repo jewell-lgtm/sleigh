@@ -1,0 +1,59 @@
+# turning a grid round, and grids as lists of rows
+
+# ANCHOR: rows
+tile = "#..
+##.
+#.."
+
+rows = lines(tile)
+
+test rows[1][0] == '#'                                  # row, then column
+test transpose(rows) |> map(join) == ["###", ".#.", "..."]
+# ANCHOR_END: rows
+
+# ANCHOR: turn
+fn flip(rows) = rows |> map(reverse)                    # mirror left to right
+fn upend(rows) = reverse(rows)                          # mirror top to bottom
+fn columns(rows) = transpose(rows) |> map(join)
+fn clockwise(rows) = columns(reverse(rows))
+fn anticlockwise(rows) = reverse(columns(rows))
+
+test flip(rows) == ["..#", ".##", "..#"]
+test clockwise(rows) == ["###", ".#.", "..."]
+test anticlockwise(rows) == ["...", ".#.", "###"]
+test iterate(rows, clockwise) |> nth(4) == rows
+test clockwise(clockwise(rows)) == flip(upend(rows))
+# ANCHOR_END: turn
+
+# ANCHOR: all
+# all eight ways round: four turns of the tile and four of its mirror image
+fn orientations(rows) = take(iterate(rows, clockwise), 4) + take(iterate(flip(rows), clockwise), 4)
+
+test len(orientations(rows)) == 8
+test len(set(orientations(rows))) == 4                  # this tile is its own mirror image
+test len(set(orientations(["#.", "#.", "##"]))) == 8        # an L has all eight
+test len(set(orientations(["##.", ".#.", ".##"]))) == 4
+# ANCHOR_END: all
+
+# ANCHOR: lines
+ledger = "..#.#
+#####
+.#...
+#.###"
+
+fn full(row) = all(row) { it == '#' }
+
+test [r for (r, row) in enumerate(lines(ledger)) if full(row)] == [1]
+test columns(lines(ledger)) |> map { col => count(col) { it == '#' } } == [2, 2, 3, 2, 3]
+# ANCHOR_END: lines
+
+# ANCHOR: map
+# the same turn on a map grid: (r, c) goes to (c, rows - 1 - r)
+fn turn(g) {
+  (h, w) = dims(g)
+  [(c, h - 1 - r): ch for ((r, c), ch) in g]
+}
+
+test showGrid(turn(grid(tile))) == "###\n.#.\n..."
+test grid(join(rows, "\n")) == grid(tile)
+# ANCHOR_END: map

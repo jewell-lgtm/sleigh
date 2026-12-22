@@ -1,0 +1,56 @@
+# vectors as tuples, and lines that cross
+
+# ANCHOR: ops
+test (1, 2) + (3, 4) == (4, 6) && (1, 2) - (3, 4) == (-2, -2)
+test (1, 2) * 3 == (3, 6) && (4, 6) / 2 == (2, 3) && (1, 2) / 2 == (1 / 2, 1)
+test -(1, -2) == (-1, 2)
+test (1, 2, 3) + (10, 20, 30) == (11, 22, 33)
+# ANCHOR_END: ops
+
+# ANCHOR: products
+fn dot(a, b) = sum([x * y for (x, y) in zip(a, b)])
+
+# 2D cross product: twice the signed area of the triangle (origin, a, b).
+# Positive when b is anticlockwise from a, zero when they are parallel.
+fn cross((ax, ay), (bx, by)) = ax * by - ay * bx
+
+fn cross3((ax, ay, az), (bx, by, bz)) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+
+test dot((1, 2, 3), (4, 5, 6)) == 32
+test dot((2, 1), (-1, 2)) == 0                    # perpendicular
+test cross((1, 0), (0, 1)) == 1 && cross((0, 1), (1, 0)) == -1
+test cross((2, 3), (4, 6)) == 0                   # parallel
+test cross3((1, 0, 0), (0, 1, 0)) == (0, 0, 1)
+# ANCHOR_END: products
+
+# ANCHOR: meet
+# Two moving points: p + t * v and q + s * w. Where do their paths cross?
+# Gives (t, s, point), or () when the paths are parallel.
+fn meet((p, v), (q, w)) {
+  det = cross(v, w)
+  if det == 0 { return () }
+  t = cross(q - p, w) / det
+  s = cross(q - p, v) / det
+  (t, s, p + v * t)
+}
+
+test meet(((0, 0), (1, 1)), ((4, 0), (-1, 1))) == (2, 2, (2, 2))
+test meet(((0, 0), (2, 1)), ((0, 5), (1, -3))) == (5 / 7, 10 / 7, (10 / 7, 5 / 7))
+test meet(((0, 0), (1, 2)), ((5, 5), (-2, -4))) == ()
+# ANCHOR_END: meet
+
+# ANCHOR: skaters
+# do two skaters' tracks cross inside the rink, ahead of both of them?
+fn crossAhead(a, b, lo, hi) {
+  m = meet(a, b)
+  if m == () { return false }
+  (t, s, (x, y)) = m
+  t > 0 && s > 0 && lo <= x && x <= hi && lo <= y && y <= hi
+}
+
+fn crossings(skaters, lo, hi) = count(pairs(skaters)) { a, b => crossAhead(a, b, lo, hi) }
+
+skaters = [((1, 1), (2, 1)), ((9, 0), (-1, 1)), ((0, 8), (1, -1)), ((3, 2), (4, 2)), ((6, 9), (1, 1))]
+
+test crossings(skaters, 0, 10) == 4
+# ANCHOR_END: skaters

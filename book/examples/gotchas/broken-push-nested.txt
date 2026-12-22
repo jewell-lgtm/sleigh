@@ -1,0 +1,5 @@
+fn main() {
+  var stacks = ["a": [1]]
+  push(stacks["a"], 2)
+  stacks
+}

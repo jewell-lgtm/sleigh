@@ -1,0 +1,72 @@
+# puzzle: The Stamping Line
+
+example = "mul 3
+add 4
+neg
+add 10
+mul 5"
+
+# ANCHOR: parse
+# every machine is x -> (a * x + b) % m, kept as the pair (a, b)
+fn parse(text) = text |> lines |> map(match {
+  case "add {n:int}" => (1, n)
+  case "mul {n:int}" => (n, 0)
+  case "neg"         => (-1, 0)
+})
+# ANCHOR_END: parse
+
+# ANCHOR: compose
+fn apply((a, b), x, m) = (a * x + b) % m
+
+# f then g: g(f(x)) = c * (a * x + b) + d
+fn then((a, b), (c, d), m) = (a * c % m, (b * c + d) % m)
+
+fn line(machines, m) = fold(machines) from((1, 0)) { f, g => then(f, g, m) }
+# ANCHOR_END: compose
+
+# ANCHOR: power
+# f applied n times, by repeated squaring: about 2 * log2(n) compositions
+fn times(f, 0, m) = (1, 0)
+fn times(f, n, m) {
+  half = times(f, n // 2, m)
+  twice = then(half, half, m)
+  if n % 2 == 0 { twice } else { then(twice, f, m) }
+}
+# ANCHOR_END: power
+
+# ANCHOR: undo
+# the map that undoes f: solve y = a * x + b for x
+fn undo((a, b), m) {
+  inv = inverse(a) mod(m)
+  (inv, -b * inv % m)
+}
+# ANCHOR_END: undo
+
+# ANCHOR: parts
+fn part1(input, m, passes, serial) = apply(times(line(parse(input), m), passes, m), serial, m)
+
+fn part2(input, m, passes, wanted) = apply(undo(times(line(parse(input), m), passes, m), m), wanted, m)
+# ANCHOR_END: parts
+
+# ANCHOR: tests
+# the simulation the puzzle describes, for checking
+fn slow(input, m, passes, serial) {
+  machines = parse(input)
+  var x = serial
+  for _ in 1..passes {
+    for f in machines { x = apply(f, x, m) }
+  }
+  x
+}
+
+test line(parse(example), 101) == (86, 30)
+test slow(example, 101, 1, 7) == 26 && part1(example, 101, 1, 7) == 26
+test all(0..40) { part1(example, 101, it, 7) == slow(example, 101, it, 7) }
+test part2(example, 101, 12, part1(example, 101, 12, 7)) == 7
+
+m = 1_000_000_000_039
+passes = pow(10, 18)
+test isPrime(m)
+test part1(example, m, passes, 2026) == 578986289698
+test part2(example, m, passes, part1(example, m, passes, 2026)) == 2026
+# ANCHOR_END: tests

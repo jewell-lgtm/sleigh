@@ -1,0 +1,67 @@
+xs = [4, 1, 3, 1]
+
+# ANCHOR: transform
+test map(xs) { it * 10 } == [40, 10, 30, 10]
+test filter(xs) { it > 1 } == [4, 3]
+test sum(xs) == 9 && product(xs) == 12
+test count(xs) { it == 1 } == 2
+test any(xs) { it > 3 } && !all(xs) { it > 3 }
+# ANCHOR_END: transform
+
+# ANCHOR: fold
+# fold carries a running value through the list: start from 0, add each square
+test fold(xs) from(0) { acc, x => acc + x * x } == 27
+# reduce is fold that starts from the first item
+test reduce(xs) { a, b => a * 10 + b } == 4131
+# ANCHOR_END: fold
+
+# ANCHOR: order
+test min(xs) == 1 && max(xs) == 4
+test min(7, 2, 9) == 2                     # or just give the values
+test sort(xs) == [1, 1, 3, 4]
+test reverse(sort(xs)) == [4, 3, 1, 1]
+test unique(xs) == [4, 1, 3]               # first appearances, in order
+
+names = ["robin", "wren", "owl"]
+test sortBy(names, len) == ["owl", "wren", "robin"]
+test minBy(names, len) == "owl" && maxBy(names, len) == "robin"
+test sortBy(names) { it[-1] } == ["owl", "robin", "wren"]   # by last letter
+# ANCHOR_END: order
+
+# ANCHOR: slice
+test take(xs, 2) == [4, 1] && drop(xs, 2) == [3, 1]
+test first(xs) == 4 && last(xs) == 1
+test xs[1..2] == [1, 3]                    # a slice: indexes 1 to 2
+test windows(xs, 2) == [[4, 1], [1, 3], [3, 1]]
+test chunks(xs, 3) == [[4, 1, 3], [1]]
+# ANCHOR_END: slice
+
+# ANCHOR: combine
+test zip(xs, "abcd") == [(4, 'a'), (1, 'b'), (3, 'c'), (1, 'd')]
+test enumerate("ab") == [(0, 'a'), (1, 'b')]
+test flatten([[1, 2], [3], []]) == [1, 2, 3]       # one level only
+test transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]
+# ANCHOR_END: combine
+
+# ANCHOR: tally
+test counts("banana") == ['a': 3, 'b': 1, 'n': 2]
+test groupBy(names, len) == [3: ["owl"], 4: ["wren"], 5: ["robin"]]
+test groupBy(1..6) { it % 2 == 0 } == [false: [1, 3, 5], true: [2, 4, 6]]
+# ANCHOR_END: tally
+
+# ANCHOR: together
+# how many times does a reading rise above the one before it by 2 or more?
+readings = [3, 4, 7, 6, 9, 9, 12]
+test windows(readings, 2) |> count { a, b => b - a >= 2 } == 3
+
+# the most common letter
+test counts("mistletoe") |> maxBy { letter, n => n } == ('e', 2)
+# ANCHOR_END: together
+
+# ANCHOR: kinds
+# these take any sequence: a string, a set, a range, a map
+test sort("sleigh") == ['e', 'g', 'h', 'i', 'l', 's']
+test map(#[1, 2, 3]) { it % 2 } == #[0, 1]          # map and filter of a set give a set
+test filter(["a": 1, "b": 5]) { k, v => v > 2 } == [("b", 5)]
+test sum(1..4) == 10
+# ANCHOR_END: kinds

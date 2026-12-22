@@ -1,0 +1,90 @@
+# depth-first order, by hand and with the builtin
+
+# ANCHOR: graph
+tunnels = [
+  "hall": ["attic", "cellar"],
+  "attic": ["loft"],
+  "cellar": ["loft", "vault"],
+  "loft": ["roof"],
+  "vault": [],
+  "roof": [],
+]
+# ANCHOR_END: graph
+
+# ANCHOR: walk
+fn walk(n, seen) {
+  if n in seen { return seen }
+  var out = seen + [n]
+  for m in tunnels[n] {
+    out = walk(m, out)
+  }
+  out
+}
+
+test walk("hall", []) == ["hall", "attic", "loft", "roof", "cellar", "vault"]
+# ANCHOR_END: walk
+
+# ANCHOR: closure
+fn explore(start, nbrs) {
+  var seen = #[]
+  var order = []
+  visit = { n =>
+    if n !in seen {
+      seen += #[n]
+      order += [n]
+      for m in nbrs(n) { visit(m) }
+    }
+  }
+  visit(start)
+  order
+}
+
+test explore("hall") { tunnels[it] } == walk("hall", [])
+# ANCHOR_END: closure
+
+# ANCHOR: builtin
+test dfs("hall") { tunnels[it] } == ["hall", "attic", "loft", "roof", "cellar", "vault"]
+test dfs("hall") { reverse(tunnels[it]) } == ["hall", "cellar", "vault", "loft", "roof", "attic"]
+# ANCHOR_END: builtin
+
+# ANCHOR: finish
+fn finish(start, nbrs) {
+  var seen = #[]
+  var order = []
+  visit = { n =>
+    if n !in seen {
+      seen += #[n]
+      for m in nbrs(n) { visit(m) }
+      order += [n]
+    }
+  }
+  visit(start)
+  order
+}
+
+test finish("hall") { tunnels[it] } == ["roof", "loft", "attic", "vault", "cellar", "hall"]
+# ANCHOR_END: finish
+
+# ANCHOR: stack
+fn exploreStack(start, nbrs) {
+  var seen = #[]
+  var order = []
+  var stack = [start]
+  while len(stack) > 0 {
+    n = pop(stack)
+    if n in seen { continue }
+    seen += #[n]
+    order += [n]
+    for m in reverse(nbrs(n)) { push(stack, m) }
+  }
+  order
+}
+
+test exploreStack("hall") { tunnels[it] } == dfs("hall") { tunnels[it] }
+# ANCHOR_END: stack
+
+# depth is not a problem
+# ANCHOR: deep
+fn chain(n) = if n < 50_000 { [n + 1] } else { [] }
+test len(dfs(0, chain)) == 50_001
+# ANCHOR_END: deep

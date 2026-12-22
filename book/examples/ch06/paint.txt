@@ -1,0 +1,13 @@
+red: 40
+green: 25
+gold: 8
+
+drum = red 3, gold 1
+kite = green 2, red 2
+star = gold 2
+
+make 5 drum
+make 4 kite
+restock gold 6
+make 3 star
+make 20 kite

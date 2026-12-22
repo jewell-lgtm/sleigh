@@ -1,0 +1,79 @@
+# Merging intervals. hi is inclusive throughout.
+
+fn size((lo, hi)) = hi - lo + 1
+
+# ANCHOR: loop
+fn mergeAll(ivs) {
+  var out = []
+  for (lo, hi) in sort(ivs) {
+    if len(out) > 0 && lo <= out[-1][1] + 1 {
+      out[-1] = (out[-1][0], max(out[-1][1], hi))
+    } else {
+      out += [(lo, hi)]
+    }
+  }
+  out
+}
+# ANCHOR_END: loop
+
+# ANCHOR: fold
+fn mergeFold(ivs) = fold(sort(ivs)) from([]) { acc, (lo, hi) =>
+  if len(acc) > 0 && lo <= acc[-1][1] + 1 {
+    (plo, phi) = acc[-1]
+    slice(acc, 0, len(acc) - 1) + [(plo, max(phi, hi))]
+  } else {
+    acc + [(lo, hi)]
+  }
+}
+# ANCHOR_END: fold
+
+# ANCHOR: mergetests
+ivs = [(12, 18), (3, 7), (20, 25), (8, 9), (16, 21), (30, 30)]
+test mergeAll(ivs) == [(3, 9), (12, 25), (30, 30)]
+test mergeFold(ivs) == mergeAll(ivs)
+test mergeAll([(1, 10), (2, 3)]) == [(1, 10)]      # swallowed whole: max() matters
+test mergeAll([]) == []
+# ANCHOR_END: mergetests
+
+# ANCHOR: covered
+fn covered(ivs) = mergeAll(ivs) |> map(size) |> sum
+test covered(ivs) == 22
+test covered(ivs) == len(set(flatMap(ivs) { lo, hi => list(lo..hi) }))   # the slow way agrees
+# ANCHOR_END: covered
+
+# ANCHOR: gaps
+# the uncovered stretches between merged intervals
+fn gaps(ivs) {
+  m = mergeAll(ivs)
+  [(m[i][1] + 1, m[i + 1][0] - 1) for i in 0..<len(m) - 1]
+}
+test gaps(ivs) == [(10, 11), (26, 29)]
+
+# the smallest value >= from that no interval covers
+fn firstFree(ivs, from) {
+  var x = from
+  for (lo, hi) in mergeAll(ivs) {
+    if lo > x { return x }
+    x = max(x, hi + 1)
+  }
+  x
+}
+test firstFree(ivs, 0) == 0
+test firstFree(ivs, 3) == 10
+test firstFree(ivs, 12) == 26
+test firstFree(ivs, 30) == 31
+# ANCHOR_END: gaps
+
+# ANCHOR: member
+merged = mergeAll(ivs)
+
+fn inAny(x) = any(merged) { lo, hi => lo <= x && x <= hi }
+
+# the same by binary search: find the first merged interval that ends at or after x
+fn inAnyFast(x) {
+  i = bisect(0, len(merged)) { merged[it][1] >= x }
+  i < len(merged) && merged[i][0] <= x
+}
+test [x for x in 0..32 if inAny(x)] == [x for x in 0..32 if inAnyFast(x)]
+test inAnyFast(25) && !inAnyFast(26) && !inAnyFast(99)
+# ANCHOR_END: member

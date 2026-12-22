@@ -1,0 +1,30 @@
+# Searching a space of numbers.
+
+fn choose(n, k) = product((n - k + 1)..n) // product(1..k)
+
+# ANCHOR: find
+# the first n for which the middle binomial passes a million
+test find(1..) { choose(2 * it, it) > 1_000_000 } == 12
+
+# the smallest number with exactly 12 divisors
+test find(1..) { len(divisors(it)) == 12 } == 60
+# ANCHOR_END: find
+
+# ANCHOR: bisect
+# n guests shake hands once with each other: how many guests before a billion handshakes?
+fn handshakes(n) = n * (n - 1) // 2
+
+test bisect(0, 1_000_000) { handshakes(it) >= 1_000_000_000 } == 44_722
+test handshakes(44_722) >= 1e9 && handshakes(44_721) < 1e9
+# ANCHOR_END: bisect
+
+# ANCHOR: bound
+# no upper bound to hand? double until the test passes, then bisect below that
+fn firstTrue(ok) {
+  hi = iterate(1) { it * 2 } |> find(ok)
+  bisect(hi // 2, hi, ok)
+}
+test firstTrue { handshakes(it) >= 1_000_000_000 } == 44_722
+test firstTrue { pow(3, it) > pow(10, 100) } == 210
+test firstTrue { it >= 1 } == 1
+# ANCHOR_END: bound

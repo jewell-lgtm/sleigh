@@ -1,0 +1,30 @@
+# gcd, lcm and cycles that line up
+
+# ANCHOR: euclid
+fn myGcd(a, 0) = a
+fn myGcd(a, b) = myGcd(b, a % b)
+
+fn myLcm(a, b) = a // myGcd(a, b) * b
+
+test myGcd(84, 36) == 12 && myGcd(84, 36) == gcd(84, 36)
+test myLcm(4, 6) == 12 && myLcm(4, 6) == lcm(4, 6)
+# ANCHOR_END: euclid
+
+# ANCHOR: align
+# lamps that all flash at second 0, then every p seconds
+fn together(periods) = periods |> reduce(lcm)
+
+test together([4, 6, 10]) == 60
+test together([3, 5, 7, 11, 13, 17, 19, 23, 29, 31]) == 100280245065
+# ANCHOR_END: align
+
+# ANCHOR: slope
+# lattice points on the segment from (0, 0) to (dx, dy), ends included
+fn latticePoints(dx, dy) = gcd(dx, dy) + 1
+# the smallest whole step in the same direction
+fn direction((dx, dy)) = (dx, dy) // gcd(dx, dy)
+
+test latticePoints(6, 4) == 3
+test direction((6, -4)) == (3, -2)
+test direction((0, -5)) == (0, -1)
+# ANCHOR_END: slope

@@ -1,0 +1,72 @@
+# answers to the exercises of chapter 14
+
+# ANCHOR: ex1
+fn forward(a, b, n) = (b - a) % n
+fn shortest(a, b, n) = min([forward(a, b, n), forward(b, a, n)])
+
+test forward(10, 2, 12) == 4 && forward(2, 10, 12) == 8
+test shortest(2, 10, 12) == 4 && shortest(5, 5, 12) == 0
+test shortest(3, pow(10, 20), 360) == 83
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn mergeAny((), _) = ()
+fn mergeAny((r1, m1), (r2, m2)) {
+  g = gcd(m1, m2)
+  if (r2 - r1) % g != 0 { return () }
+  k = (r2 - r1) // g * inverse(m1 // g) mod(m2 // g) % (m2 // g)
+  (r1 + m1 * k, lcm(m1, m2))
+}
+
+fn crtAny(pairs) = pairs |> reduce(mergeAny)
+
+test crtAny([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+test crtAny([(2, 4), (4, 6)]) == (10, 12)
+test crtAny([(1, 4), (4, 6)]) == ()
+test crtAny([(1, 4), (4, 6), (0, 5)]) == ()
+test crtAny([(3, 10), (5, 12), (8, 15)]) == (53, 60)
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn watered(plants, steps) {
+  var total = 0
+  for mask in 1..<(1 << len(steps)) {
+    chosen = [s for (i, s) in enumerate(steps) if ((mask >> i) & 1) == 1]
+    sign = if len(chosen) % 2 == 1 { 1 } else { -1 }
+    total += sign * (plants // reduce(chosen, lcm))
+  }
+  total
+}
+
+test watered(60, [4, 6, 10]) == count(1..60) { it % 4 == 0 || it % 6 == 0 || it % 10 == 0 }
+test watered(pow(10, 18), [4, 6, 10]) == 366666666666666666
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+fn tau(n) = product([e + 1 for (p, e) in factorize(n)])
+fn shapeCount(n) = (tau(n) + 1) // 2
+
+fn firstWith(shapes) = find(1..) { shapeCount(it) >= shapes }
+
+test firstWith(3) == 12
+test firstWith(50) == 45360
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn then((a, b), (c, d), m) = (a * c % m, (b * c + d) % m)
+
+fn times(f, 0, m) = (1, 0)
+fn times(f, n, m) {
+  half = times(f, n // 2, m)
+  twice = then(half, half, m)
+  if n % 2 == 0 { twice } else { then(twice, f, m) }
+}
+
+fn vat(start, minutes, m) {
+  (a, b) = times((3, -5), minutes, m)
+  (a * start + b) % m
+}
+
+test vat(4, 3, 1_000_000_007) == 43
+test vat(4, pow(10, 15), 1_000_000_007) == 702910270
+# ANCHOR_END: ex5

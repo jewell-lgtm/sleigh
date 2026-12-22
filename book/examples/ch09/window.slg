@@ -1,0 +1,71 @@
+# The glazier's window: a constraint puzzle solved by backtracking
+
+# ANCHOR: input
+example = ".5124.
+3.....
+..4.6.
+.....2
+.1...4
+...61."
+# ANCHOR_END: input
+
+# ANCHOR: rules
+fn pane((r, c)) = (r // 2, c // 3)
+
+fn sees(p, q) = p != q && (p[0] == q[0] || p[1] == q[1] || pane(p) == pane(q))
+
+fn options(g, p) {
+  used = #[ch for (q, ch) in g if sees(p, q)]
+  [ch for ch in "123456" if ch !in used]
+}
+
+test options(grid(example), (0, 0)) == ['6']
+test options(grid(example), (1, 1)) == ['2', '4', '6']
+# ANCHOR_END: rules
+
+# ANCHOR: solve
+var tried = 0
+
+fn solve(g) {
+  tried += 1
+  blanks = findAll(g, '.')
+  if len(blanks) == 0 { return g }
+  p = first(blanks)
+  for ch in options(g, p) {
+    done = solve(g + [p: ch])
+    if done != () { return done }
+  }
+  ()
+}
+
+fn bottomRow(g) = int(join([g[(5, c)] for c in 0..<6]))
+
+fn main(input) = bottomRow(solve(grid(input)))
+
+test main(example) == 423615
+test tried == 42
+# ANCHOR_END: solve
+
+# ANCHOR: tight
+var triedTight = 0
+
+fn solveTight(g) {
+  triedTight += 1
+  blanks = findAll(g, '.')
+  if len(blanks) == 0 { return g }
+  p = minBy(blanks) { len(options(g, it)) }
+  for ch in options(g, p) {
+    done = solveTight(g + [p: ch])
+    if done != () { return done }
+  }
+  ()
+}
+
+test showGrid(solveTight(grid(example))) == "651243
+342156
+234561
+165432
+516324
+423615"
+test triedTight == 25
+# ANCHOR_END: tight

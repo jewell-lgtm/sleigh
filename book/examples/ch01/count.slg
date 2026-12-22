@@ -1,0 +1,5 @@
+# how many lines are there in the input?
+fn main(input) = input |> lines |> len
+
+test main("a\nb\nc") == 3
+test main("") == 0

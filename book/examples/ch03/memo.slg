@@ -1,0 +1,19 @@
+# ANCHOR: slow
+# ways to climb n stairs taking 1, 2 or 3 at a time
+fn climb(0) = 1
+fn climb(n) if n < 0 = 0
+fn climb(n) = climb(n - 1) + climb(n - 2) + climb(n - 3)
+
+test climb(4) == 7
+test climb(15) == 5768           # already thousands of calls
+# ANCHOR_END: slow
+
+# ANCHOR: memo
+# the same function with memo in front: each n is worked out once
+memo fn ways(0) = 1
+memo fn ways(n) if n < 0 = 0
+memo fn ways(n) = ways(n - 1) + ways(n - 2) + ways(n - 3)
+
+test ways(15) == climb(15)
+test ways(200) == 52622583840983769603765180599790256716084480555530641
+# ANCHOR_END: memo

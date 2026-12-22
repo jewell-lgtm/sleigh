@@ -1,0 +1,72 @@
+# digits, bases and bits
+
+# ANCHOR: digits
+test digits(9041) == [9, 0, 4, 1]
+test sum(digits(pow(3, 200))) == 468
+test base(2026, 2) == "11111101010" && base(255, 16) == "ff"
+test int("11111101010") base(2) == 2026 && int("zz") base(36) == 1295
+# ANCHOR_END: digits
+
+# ANCHOR: tobase
+# digits of n in any base, most significant first: peel off n % b, carry on with n // b
+fn toBase(n, b) {
+  var rest = n
+  var out = []
+  while rest > 0 {
+    out = [rest % b] + out
+    rest = rest // b
+  }
+  if out == [] { [0] } else { out }
+}
+
+fn fromBase(ds, b) = fold(ds) from(0) { acc, d => acc * b + d }
+
+test toBase(9041, 10) == digits(9041)
+test toBase(86_400 + 3_600 + 61, 60) == [25, 1, 1]
+test fromBase([25, 1, 1], 60) == 90061
+test fromBase(toBase(pow(7, 50), 1000), 1000) == pow(7, 50)
+# ANCHOR_END: tobase
+
+# ANCHOR: ops
+test (12 & 10) == 8 && (12 | 10) == 14 && 12 ^ 10 == 6
+test (0b1100 & 0b1010) == 0b1000 && 0xff == 255        # binary and hex literals
+test 1 << 10 == 1024 && 1024 >> 3 == 128
+test 1 << 200 == pow(2, 200)
+# without the brackets this would be 12 & (10 == 8), which is an error
+test (12 & 10) == 8
+# ANCHOR_END: ops
+
+# ANCHOR: bitset
+# a whole number as a set of small numbers: bit i is set when i is a member
+fn toMask(items) = fold(items) from(0) { acc, i => acc | (1 << i) }
+fn members(mask) = [i for (i, bit) in enumerate(reverse(base(mask, 2))) if bit == '1']
+fn has(mask, i) = ((mask >> i) & 1) == 1
+fn size(mask) = count(base(mask, 2)) { it == '1' }
+
+a = toMask([0, 2, 5])
+b = toMask([2, 3])
+
+test a == 37 && members(a) == [0, 2, 5]
+test has(a, 5) && !has(a, 1) && size(a) == 3
+test members(a | b) == [0, 2, 3, 5]      # union
+test members(a & b) == [2]               # intersection
+test members(a ^ b) == [0, 3, 5]         # in exactly one
+test members(a & (a ^ b)) == [0, 5]      # difference
+# ANCHOR_END: bitset
+
+# ANCHOR: subsets
+# every subset of xs: one per number below 2 ** len(xs)
+fn subsets(xs) = [[xs[i] for i in members(mask)] for mask in 0..<(1 << len(xs))]
+
+test subsets(["a", "b"]) == [[], ["a"], ["b"], ["a", "b"]]
+test len(subsets(list(1..10))) == 1024
+# how many subsets of these weights make exactly 10?
+test count(subsets([1, 2, 3, 4, 5, 6])) { sum(it) == 10 } == 5
+# ANCHOR_END: subsets
+
+# ANCHOR: xor
+# x ^ x == 0, so pairs cancel: what is left is the one without a partner
+fn oddOneOut(xs) = xs |> reduce { a, b => a ^ b }
+
+test oddOneOut([7, 3, 9, 3, 7]) == 9
+# ANCHOR_END: xor

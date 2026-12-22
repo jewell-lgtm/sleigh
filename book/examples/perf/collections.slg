@@ -1,0 +1,153 @@
+# Benchmark: maps, sets, heaps and lists.
+# Run as:  echo "map-insert 200000" | sleigh collections.slg -
+
+# a cheap scrambler so that keys do not arrive in order
+fn key(i) = i * 7919 % 1_000_003
+
+# ANCHOR: maps
+fn mapInsert(n) {
+  var m = [:]
+  for i in 0..<n {
+    m[key(i)] = i
+  }
+  m
+}
+
+fn mapLookup(m, n) {
+  var total = 0
+  for i in 0..<n {
+    total += m[key(i)]
+  }
+  total
+}
+
+fn mapTuples(n) {
+  var m = [:]
+  for i in 0..<n {
+    m[(i % 1000, i // 1000)] = i
+  }
+  len(m)
+}
+# ANCHOR_END: maps
+
+# ANCHOR: sets
+fn setInsert(n) {
+  var s = #[]
+  for i in 0..<n {
+    s += #[key(i)]
+  }
+  s
+}
+
+fn setMember(s, n) {
+  var hits = 0
+  for i in 0..<n {
+    if key(i) in s { hits += 1 }
+  }
+  hits
+}
+
+fn setDrain(n) {
+  var s = set(0..<n)
+  var total = 0
+  while len(s) > 0 {
+    total += pop(s)
+  }
+  total
+}
+# ANCHOR_END: sets
+
+# ANCHOR: heaps
+fn heapPush(n) {
+  var h = heap()
+  for i in 0..<n {
+    push(h, key(i))
+  }
+  h
+}
+
+fn heapDrain(n) {
+  var h = heapPush(n)
+  var total = 0
+  while len(h) > 0 {
+    total += pop(h)
+  }
+  total
+}
+# ANCHOR_END: heaps
+
+# ANCHOR: lists
+fn listAppend(n) {
+  var xs = []
+  for i in 0..<n {
+    xs += [i]
+  }
+  len(xs)
+}
+
+fn listPush(n) {
+  var xs = []
+  for i in 0..<n {
+    push(xs, i)
+  }
+  len(xs)
+}
+
+fn listPop(n) {
+  var xs = list(0..<n)
+  var total = 0
+  while len(xs) > 0 {
+    total += pop(xs)
+  }
+  total
+}
+
+fn listShift(n) {
+  var xs = list(0..<n)
+  var total = 0
+  while len(xs) > 0 {
+    total += shift(xs)
+  }
+  total
+}
+
+fn listIndex(n) {
+  xs = list(0..<n)
+  var total = 0
+  for i in 0..<n {
+    total += xs[i]
+  }
+  total
+}
+# ANCHOR_END: lists
+
+fn run(mode, n) = match mode {
+  case "key-only" => sum([key(i) for i in 0..<n])
+  case "map-insert" => len(mapInsert(n))
+  case "map-both" => mapLookup(mapInsert(n), n)
+  case "map-tuples" => mapTuples(n)
+  case "set-insert" => len(setInsert(n))
+  case "set-both" => setMember(setInsert(n), n)
+  case "set-drain" => setDrain(n)
+  case "heap-push" => len(heapPush(n))
+  case "heap-drain" => heapDrain(n)
+  case "list-append" => listAppend(n)
+  case "list-push" => listPush(n)
+  case "list-pop" => listPop(n)
+  case "list-shift" => listShift(n)
+  case "list-index" => listIndex(n)
+  case "counts" => len(counts([key(i) % 1000 for i in 0..<n]))
+  case "sort" => sort([key(i) for i in 0..<n])[0]
+}
+
+fn main(input) {
+  [mode, n] = words(input)
+  run(mode, int(n))
+}
+
+test run("map-insert", 100) == 100 && run("map-both", 100) == 4950 && run("map-tuples", 100) == 100
+test run("set-insert", 100) == 100 && run("set-both", 100) == 100 && run("set-drain", 100) == 4950
+test run("heap-push", 100) == 100 && run("heap-drain", 100) == sum([key(i) for i in 0..<100])
+test [run(m, 100) for m in ["list-append", "list-push"]] == [100, 100]
+test [run(m, 100) for m in ["list-pop", "list-shift", "list-index"]] == [4950, 4950, 4950]
+test run("counts", 2000) == 1000 && run("sort", 100) == 0

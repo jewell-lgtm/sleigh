@@ -1,0 +1,55 @@
+# variations on the theme
+
+# Costs of 0 and 1: how few hedges must be cut to get from S to E?
+# ANCHOR: zeroone
+garden = "S.#...
+.##.#.
+..#.#E"
+
+fn cut(g, p) = [(q, if g[q] == '#' { 1 } else { 0 }) for q in neighbors4(p) within(g)]
+
+test "fewest hedges" {
+  g = grid(garden)
+  dijkstra(locate(g, 'S')) to(locate(g, 'E')) { cut(g, it) } == 1
+}
+# ANCHOR_END: zeroone
+
+# Minimax: the route whose worst single edge is as small as possible.
+# ANCHOR: minimax
+passes = [
+  "hut": [("col", 900), ("gorge", 300)],
+  "col": [("inn", 200)],
+  "gorge": [("scree", 700), ("tarn", 400)],
+  "scree": [("inn", 100)],
+  "tarn": [("inn", 500)],
+  "inn": [],
+]
+
+fn lowestCeiling(start, goal, edges) {
+  var best = [start: 0]
+  var queue = heap([(0, start)])
+  while len(queue) > 0 {
+    (worst, n) = pop(queue)
+    if n == goal { return worst }
+    if worst > best[n] { continue }
+    for (m, height) in edges(n) {
+      w = max(worst, height)
+      if m !in best || w < best[m] {
+        best[m] = w
+        push(queue, (w, m))
+      }
+    }
+  }
+  ()
+}
+
+test lowestCeiling("hut", "inn") { passes[it] } == 500
+test dijkstra("hut") to("inn") { passes[it] } == 1100
+# ANCHOR_END: minimax
+
+# ANCHOR: negative
+ledger = ["a": [("b", 1), ("c", 3)], "b": [("d", 1)], "c": [("b", -5)], "d": []]
+
+# a, c, b, d costs 3 - 5 + 1 = -1, but d is reached and settled at 2 before c is looked at
+test dijkstra("a") to("d") { ledger[it] } == 2
+# ANCHOR_END: negative

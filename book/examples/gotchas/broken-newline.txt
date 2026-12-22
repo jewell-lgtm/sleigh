@@ -1,0 +1,1 @@
+fn main() = stdin() |> split("\n") |> map(int) |> sum

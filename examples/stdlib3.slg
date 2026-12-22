@@ -1,0 +1,52 @@
+# smaller conveniences
+
+# slicing with a range; clipped to what is there
+test [10, 20, 30, 40][1..2] == [20, 30]
+test [10, 20, 30, 40][2..] == [30, 40]
+test "sleigh"[0..<3] == "sle" && "sleigh"[4..99] == "gh"
+test (1, 2, 3)[1..] == (2, 3)
+
+# put: a changed copy, for states that must stay values
+test put([1, 2, 3], 1, 9) == [1, 9, 3] && put([1, 2, 3], -1, 9) == [1, 2, 9]
+test put((1, 2), 0, 9) == (9, 2)
+test put(["a": 1], "b", 2) == ["a": 1, "b": 2]
+
+# tuple(): so a list can meet a tuple pattern
+fn step((x, y)) = (x + 1, y)
+test step(tuple(ints("3 4"))) == (4, 4)
+
+# vectors divide and wrap
+test (6, 9) / 3 == (2, 3) && (1, 2) / 2 == (1 / 2, 1)
+test (7, -1) % 5 == (2, 4) && (7, 9) // 2 == (3, 4)
+test ((4, 9) + (0, 1)) % (5, 10) == (4, 0)      # wrap-around on a 5 x 10 grid
+
+# takeWhile is lazy on endless sequences
+test iterate(1) { it * 2 } |> takeWhile { it < 100 } == [1, 2, 4, 8, 16, 32, 64]
+test (10..) |> takeWhile { it * it < 150 } == [10, 11, 12]
+
+# () is a pattern
+fn found(()) = "nothing"
+fn found(x) = "got " + str(x)
+test found(()) == "nothing" && found(3) == "got 3"
+
+# hex and binary literals
+test 0xff == 255 && 0b1010 == 10 && 0xFF_FF == 65535
+
+# an operator at the start of a line continues the one before
+test "continuation" {
+  ok = 1 < 2
+    && 2 < 3
+    || false
+  total = 1
+    + 2
+    * 3
+  ok && total
+    == 7
+}
+
+# but a leading minus starts a new statement
+fn neg() {
+  x = 5
+  -x
+}
+test neg() == -5

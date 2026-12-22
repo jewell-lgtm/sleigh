@@ -1,0 +1,68 @@
+# Loading the sleds: the same puzzle as a loop and as a fold, then a part that wants a heap
+
+example = "8
+5
+9
+4
+12
+7
+3
+10
+6"
+
+# ANCHOR: loop
+fn sledsLoop(weights, capacity) {
+  var sleds = 1
+  var load = 0
+  for w in weights {
+    if load + w > capacity {
+      sleds += 1
+      load = 0
+    }
+    load += w
+  }
+  sleds
+}
+
+test sledsLoop(ints(example), 20) == 4
+# ANCHOR_END: loop
+
+# ANCHOR: fold
+fn sledsFold(weights, capacity) {
+  (sleds, _) = fold(weights) from((1, 0)) { (sleds, load), w =>
+    if load + w > capacity { (sleds + 1, w) } else { (sleds, load + w) }
+  }
+  sleds
+}
+
+test sledsFold(ints(example), 20) == 4
+# ANCHOR_END: fold
+
+# ANCHOR: agree
+test "both versions agree on every capacity" {
+  all(12..60) { cap => sledsLoop(ints(example), cap) == sledsFold(ints(example), cap) }
+}
+# ANCHOR_END: agree
+
+# ANCHOR: benches
+fn lastWrapped(weights, benches) {
+  var free = heap(repeat(0, benches))
+  var finish = 0
+  for w in weights {
+    done = pop(free) + w
+    push(free, done)
+    finish = max(finish, done)
+  }
+  finish
+}
+
+test lastWrapped(ints(example), 3) == 22
+test lastWrapped(ints(example), 1) == sum(ints(example))
+# ANCHOR_END: benches
+
+# ANCHOR: main
+fn main(input) {
+  weights = ints(input)
+  (sledsLoop(weights, 20), lastWrapped(weights, 3))
+}
+# ANCHOR_END: main

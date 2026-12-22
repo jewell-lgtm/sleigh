@@ -1,0 +1,50 @@
+# tuples as vectors, and the compass
+
+# ANCHOR: arith
+p = (2, 5)
+
+test p + (1, -1) == (3, 4)
+test p - (2, 2) == (0, 3)
+test p * 3 == (6, 15) && 3 * p == (6, 15)
+test -p == (-2, -5)
+test manhattan(p, (0, 0)) == 7
+test manhattan((3, -4)) == 7             # one argument: distance from the origin
+test sum([(1, 2), (3, 4), (5, 6)]) == (9, 12)
+# ANCHOR_END: arith
+
+# ANCHOR: compass
+test north == (-1, 0) && south == (1, 0)
+test east == (0, 1) && west == (0, -1)
+test dirs4 == [north, east, south, west]
+test len(dirs8) == 8 && (-1, -1) in dirs8
+
+test turnRight(north) == east && turnRight(east) == south
+test turnLeft(north) == west
+test turnRight(turnRight(west)) == -west          # about-turn is negation
+test iterate(north, turnRight) |> nth(4) == north
+# ANCHOR_END: compass
+
+# ANCHOR: order
+test (1, 9) < (2, 0)                              # tuples compare left to right
+test sort([(2, 0), (1, 9), (1, 3)]) == [(1, 3), (1, 9), (2, 0)]
+# ANCHOR_END: order
+
+# ANCHOR: route
+heading = ['N': north, 'E': east, 'S': south, 'W': west]
+
+fn leg(word) = match word {
+  case "{d:char}{n:int}" => heading[d] * n
+}
+
+fn follow(route) = route |> words |> map(leg) |> sum
+
+test leg("W4") == (0, -4)
+test follow("N3 E2 S1 E5") == (-2, 7)
+test manhattan(follow("N3 E2 S1 E5")) == 9
+# ANCHOR_END: route
+
+# ANCHOR: stops
+fn stops(route) = scan(words(route)) from((0, 0)) { p, word => p + leg(word) }
+
+test stops("N3 E2 S1") == [(0, 0), (-3, 0), (-3, 2), (-2, 2)]
+# ANCHOR_END: stops

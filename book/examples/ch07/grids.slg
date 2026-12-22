@@ -1,0 +1,60 @@
+# a grid is a map from (row, col) to a char
+
+# ANCHOR: make
+shed = "#########
+#..T....#
+#.##.#..#
+#S.#.T.E#
+#########"
+
+g = grid(shed)
+
+test g[(1, 3)] == 'T'
+test len(g) == 45
+test dims(g) == (5, 9)                            # (rows, cols)
+test showGrid(g) == shed
+# ANCHOR_END: make
+
+# ANCHOR: find
+test locate(g, 'S') == (3, 1)
+test findAll(g, 'T') == [(1, 3), (3, 5)]          # reading order
+test count(values(g)) { it == '#' } == 28
+test [p for (p, ch) in g if isAlpha(ch)] == [(1, 3), (3, 1), (3, 5), (3, 7)]
+# ANCHOR_END: find
+
+# ANCHOR: bounds
+test (0, 0) in g
+test (5, 0) !in g && (0, -1) !in g
+test get(g, (-1, 4)) or('#') == '#'               # treat outside as wall
+# ANCHOR_END: bounds
+
+# ANCHOR: nbrs
+test neighbors4((0, 0)) == [(-1, 0), (0, 1), (1, 0), (0, -1)]
+test neighbors4((0, 0)) within(g) == [(0, 1), (1, 0)]
+test len(neighbors8((2, 4))) == 8
+test len(neighbors8((4, 8)) within(g)) == 3
+
+fn open(p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+
+test open((3, 1)) == [(2, 1), (3, 2)]
+# ANCHOR_END: nbrs
+
+# ANCHOR: update
+test "a changed copy" {
+  var h = g
+  h[(3, 1)] = '.'
+  h[(1, 1)] = 'S'
+  locate(h, 'S') == (1, 1) && locate(g, 'S') == (3, 1)
+}
+
+test showGrid(g + [(2, 4): '#']) |> lines |> nth(2) == "#.####..#"
+# ANCHOR_END: update
+
+# ANCHOR: sparse
+walls = set(findAll(g, '#'))
+tools = set(findAll(g, 'T'))
+
+test len(walls) == 28
+test (1, 3) in tools && (1, 4) !in tools
+test showGrid([p: 'T' for p in tools]) |> lines == ["      ", "   T  ", "      ", "     T"]
+# ANCHOR_END: sparse

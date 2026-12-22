@@ -1,0 +1,7 @@
+fn main() {
+  var queue = #[]
+  for job in [(3, "wrap"), (1, "paint"), (3, "wrap")] {
+    queue += #[job]
+  }
+  len(queue)
+}

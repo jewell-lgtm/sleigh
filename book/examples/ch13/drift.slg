@@ -1,0 +1,49 @@
+# no state repeats, but the way it changes does
+
+# ANCHOR: ski
+# an endless slope whose surface repeats: ice speeds you up (to 3 at most),
+# powder slows you down (to 1 at least). state: (distance, speed)
+slope = "-i-ipp-p-ii-p"
+
+fn ski((x, v)) {
+  ch = slope[x % len(slope)]
+  speed = if ch == 'i' { min(v + 1, 3) } else if ch == 'p' { max(v - 1, 1) } else { v }
+  (x + speed, speed)
+}
+
+xs = iterate((0, 1), ski) |> take(40) |> map { it[0] }
+
+test take(xs, 8) == [0, 1, 3, 6, 9, 12, 14, 17]
+# ANCHOR_END: ski
+
+# ANCHOR: diffs
+gains = zip(xs, drop(xs, 1)) |> map { a, b => b - a }
+
+test take(gains, 3) == [1, 2, 3]                                 # getting up to speed
+test slice(gains, 3, 13) == [3, 3, 2, 3, 2, 2, 2, 3, 3, 3]       # then this, for ever
+test slice(gains, 13, 23) == slice(gains, 3, 13)
+test sum(slice(gains, 3, 13)) == 26
+# ANCHOR_END: diffs
+
+# ANCHOR: reduced
+# what the future depends on: where in the pattern you are, and the speed
+fn small((x, v)) = (x % len(slope), v)
+
+test cycle(iterate((0, 1)) { small(ski(it)) }) == (3, 10)
+# ANCHOR_END: reduced
+
+# ANCHOR: jump
+# distance after n seconds: simulate the lead-in and one loop, then add whole loops
+fn distance(n) {
+  (lead, period) = cycle(iterate((0, 1)) { small(ski(it)) })
+  if n < lead + period { return (iterate((0, 1), ski) |> nth(n))[0] }
+  at = { t => (iterate((0, 1), ski) |> nth(t))[0] }
+  perLoop = at(lead + period) - at(lead)
+  (laps, extra) = ((n - lead) // period, (n - lead) % period)
+  at(lead + extra) + laps * perLoop
+}
+
+test distance(30) == xs[30]
+test distance(39) == xs[39]
+test distance(1e12) == 2599999999997
+# ANCHOR_END: jump

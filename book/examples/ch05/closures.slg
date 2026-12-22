@@ -1,0 +1,61 @@
+# closures share the var they close over
+
+# ANCHOR: counter
+fn counter() {
+  var n = 0
+  { n += 1
+    n }
+}
+
+test "each counter has its own n" {
+  a = counter()
+  b = counter()
+  a()
+  a()
+  (a(), b()) == (3, 1)
+}
+# ANCHOR_END: counter
+
+# ANCHOR: local
+test "a block can update a var of the test around it" {
+  var longest = ""
+  note = { word => if len(word) > len(longest) { longest = word } }
+  for w in words("fir spruce oak") { note(w) }
+  longest == "spruce"
+}
+# ANCHOR_END: local
+
+# ANCHOR: object
+fn ledger(opening) {
+  var balance = opening
+  var history = []
+  ["pay": { amount =>
+     balance -= amount
+     push(history, -amount)
+     balance },
+   "earn": { amount =>
+     balance += amount
+     push(history, amount)
+     balance },
+   "balance": { balance },
+   "history": { history }]
+}
+
+test "an object made of closures" {
+  shop = ledger(100)
+  other = ledger(0)
+  shop["pay"](30)
+  shop["earn"](5)
+  other["earn"](1)
+  (shop["balance"](), shop["history"](), other["balance"]()) == (75, [-30, 5], 1)
+}
+# ANCHOR_END: object
+
+# ANCHOR: snapshot
+test "what a getter hands out is a value" {
+  shop = ledger(10)
+  before = shop["history"]()
+  shop["pay"](4)
+  before == [] && shop["history"]() == [-4]
+}
+# ANCHOR_END: snapshot

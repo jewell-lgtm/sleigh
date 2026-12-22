@@ -1,0 +1,117 @@
+# Chapter 10: answers to the exercises
+
+common = "S..~~.....
+.#.~~.###.
+.#.:~.#...
+.#.#~.#.#.
+...#~~:.#~
+.#.#.#..#E
+.#.....#.."
+
+minutes = ['.': 1, ':': 3, '~': 6, 'S': 1, 'E': 1]
+
+# ANCHOR: ex1
+fn moves8(g, p) {
+  straight = [(q, minutes[g[q]]) for q in neighbors4(p) within(g) if g[q] != '#']
+  slanted = [(p + d, minutes[g[p + d]] * 3 / 2) for d in dirs8
+             if d[0] != 0 && d[1] != 0 && (p + d) in g && g[p + d] != '#']
+  straight + slanted
+}
+
+fn diagonal(input) {
+  g = grid(input)
+  dijkstra(locate(g, 'S')) to(locate(g, 'E')) { moves8(g, it) }
+}
+
+test diagonal(common) == 15
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn tiring(g, (p, d, run)) {
+  var out = []
+  for e in dirs4 {
+    q = p + e
+    if q in g && g[q] != '#' && e != -d {
+      if e != d {
+        out += [((q, e, 1), minutes[g[q]])]
+      } else if run < 3 {
+        out += [((q, e, run + 1), minutes[g[q]])]
+      }
+    }
+  }
+  out
+}
+
+fn zigzag(input) {
+  g = grid(input)
+  goal = locate(g, 'E')
+  dijkstra((locate(g, 'S'), (0, 0), 0)) to { p, d, run => p == goal } { tiring(g, it) }
+}
+
+test zigzag(common) == 37
+# ANCHOR_END: ex2
+
+town = "#########
+#.....#.#
+#.###.#.#
+#.#E..#.#
+#.###.#.#
+#D......#
+#########"
+
+# ANCHOR: ex3
+fn moves(g, (p, d)) {
+  turns = [((p, turnRight(d)), 2), ((p, turnLeft(d)), 5)]
+  if g[p + d] == '#' { turns } else { turns + [((p + d, d), 1)] }
+}
+
+# every edge of moves, the other way round
+fn undo(g, (p, d)) {
+  turns = [((p, turnLeft(d)), 2), ((p, turnRight(d)), 5)]
+  if g[p - d] == '#' { turns } else { turns + [((p - d, d), 1)] }
+}
+
+fn undoFrom(g, goal, state) = if state == "end" { [((goal, d), 0) for d in dirs4] } else { undo(g, state) }
+
+fn streets(input) {
+  g = grid(input)
+  goal = locate(g, 'E')
+  there = dijkstra((locate(g, 'D'), north)) { moves(g, it) }
+  back = dijkstra("end") { undoFrom(g, goal, it) }
+  best = min([there[(goal, d)] for d in dirs4])
+  len(#[p for ((p, d), cost) in there if cost + back[(p, d)] == best])
+}
+
+test streets(town) == 13
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+ice = [
+  "shore": [("buoy", 12), ("reeds", 30)],
+  "buoy": [("island", 25)],
+  "reeds": [("jetty", 18), ("island", 9)],
+  "jetty": [("island", 20)],
+  "island": [],
+]
+
+fn thickest(start, goal, edges) {
+  var best = [start: 1000]
+  var queue = heap([(-1000, start)])
+  while len(queue) > 0 {
+    (neg, n) = pop(queue)
+    if n == goal { return -neg }
+    if -neg < best[n] { continue }
+    for (m, cm) in edges(n) {
+      w = min(-neg, cm)
+      if m !in best || w > best[m] {
+        best[m] = w
+        push(queue, (-w, m))
+      }
+    }
+  }
+  ()
+}
+
+test thickest("shore", "island") { ice[it] } == 18
+test thickest("island", "shore") { ice[it] } == ()
+# ANCHOR_END: ex4

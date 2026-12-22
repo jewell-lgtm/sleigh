@@ -1,0 +1,40 @@
+# jump from event to event with a heap of (time, what)
+
+# ANCHOR: bells
+# each bell first rings at its own time and then again after its gap.
+# ringing tires the ringer: every ring makes that bell's gap one minute longer.
+# bells are (first ring, gap); the result is the first n rings as (time, bell number)
+fn rings(bells, n) {
+  var queue = heap([(start, i, gap) for (i, (start, gap)) in enumerate(bells)])
+  var out = []
+  while len(out) < n {
+    (t, i, gap) = pop(queue)
+    push(out, (t, i))
+    push(queue, (t + gap + 1, i, gap + 1))
+  }
+  out
+}
+
+test rings([(0, 5), (3, 2)], 6) == [(0, 0), (3, 1), (6, 0), (6, 1), (10, 1), (13, 0)]
+test last(rings([(0, 5), (3, 2), (10, 1)], 1000)) == (56289, 2)
+# ANCHOR_END: bells
+
+# ANCHOR: ticking
+# the same by ticking a clock: correct, and it visits every minute whether or not anything happens
+fn ringsSlow(bells, n) {
+  var due = [(start, gap) for (start, gap) in bells]
+  var out = []
+  for t in 0.. {
+    for (i, (at, gap)) in enumerate(due) {
+      if at == t && len(out) < n {
+        push(out, (t, i))
+        due[i] = (t + gap + 1, gap + 1)
+      }
+    }
+    if len(out) >= n { break }
+  }
+  out
+}
+
+test ringsSlow([(0, 5), (3, 2)], 6) == rings([(0, 5), (3, 2)], 6)
+# ANCHOR_END: ticking

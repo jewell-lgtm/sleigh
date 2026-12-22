@@ -1,0 +1,74 @@
+# Chapter 4: answers to the exercises
+
+# ANCHOR: ex1
+type Crate = Toy(int) | Pack(Crate, Crate)
+
+fn depth(Toy(_)) = 0
+fn depth(Pack(a, b)) = 1 + max(depth(a), depth(b))
+
+test depth(Toy(4)) == 0
+test depth(Pack(Toy(4), Pack(Toy(2), Pack(Toy(1), Toy(3))))) == 3
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn step(line) = match line {
+  case "N{n}" | "north {n}" => (-n, 0)
+  case "S{n}" | "south {n}" => (n, 0)
+  case "E{n}" | "east {n}"  => (0, n)
+  case "W{n}" | "west {n}"  => (0, -n)
+  case "rest"               => (0, 0)
+}
+
+fn walk(text) = text |> lines |> map(step) |> sum |> manhattan
+
+test step("W12") == (0, -12)
+test walk("north 3\nE4\nrest\nS1\nwest 10") == 8
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn squash(xs) = match xs {
+  case [a, b, ...rest] if a == b => squash([b] + rest)
+  case [a, ...rest] => [a] + squash(rest)
+  case [] => []
+}
+
+test squash([1, 1, 2, 2, 2, 1, 3, 3]) == [1, 2, 1, 3]
+test squash(chars("aaabcc")) == ['a', 'b', 'c']
+test squash([]) == []
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+type Op = Push(int) | Add | Mul | Neg | Dup | Swap | Drop
+
+fn stack >> Push(n)           = [n] + stack
+fn [a, b, ...rest] >> Add     = [a + b] + rest
+fn [a, b, ...rest] >> Mul     = [a * b] + rest
+fn [a, ...rest] >> Neg        = [-a] + rest
+fn [a, ...rest] >> Dup        = [a, a] + rest
+fn [a, b, ...rest] >> Swap    = [b, a] + rest
+fn [a, ...rest] >> Drop       = rest
+fn stack >> jammed            = stack
+
+fn needs(op) = match op {
+  case Push(_) => 0
+  case Neg | Dup | Drop => 1
+  case Add | Mul | Swap => 2
+}
+
+fn jams(ops) {
+  before = scan(ops) from([]) { stack, op => stack >> op }
+  zip(before, ops) |> count { stack, op => len(stack) < needs(op) }
+}
+
+test jams([Push(1), Add, Drop, Drop, Push(2), Neg]) == 2
+test jams([Push(1), Push(2), Swap, Mul]) == 0
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn deepSum(n: int) = n
+fn deepSum(xs: list) = xs |> map(deepSum) |> sum
+fn deepSum(t: tuple) = list(t) |> map(deepSum) |> sum
+fn deepSum(other) = 0
+
+test deepSum([1, [2, 3], [], [[4], "five", (6, [7])]]) == 23
+# ANCHOR_END: ex5

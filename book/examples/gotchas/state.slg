@@ -1,0 +1,81 @@
+# Appendix B, fixed forms: state.
+
+# ANCHOR: novar
+fn total(xs) {
+  var acc = 0
+  for x in xs {
+    acc = acc + x
+  }
+  acc
+}
+test total([1, 2, 3]) == 6
+# ANCHOR_END: novar
+
+# ANCHOR: global
+var best = 0
+
+fn record(score) {
+  if score > best { best += score - best }       # += does reach a global var
+}
+
+# or keep the state out of globals altogether
+fn better(best, score) = max(best, score)
+
+test "global" {
+  record(7)
+  record(4)
+  best == 7 && fold([7, 4]) from(0) { b, s => better(b, s) } == 7
+}
+# ANCHOR_END: global
+
+# ANCHOR: push
+fn add(xs, x) = xs + [x]                         # give back a new list instead
+
+test "push" {
+  var xs = [1, 2]
+  push(xs, 3)
+  xs = add(xs, 4)
+  var stacks = ["a": [1]]
+  stacks["a"] += [2]                             # nested: use += on the indexed place
+  xs == [1, 2, 3, 4] && stacks == ["a": [1, 2]]
+}
+# ANCHOR_END: push
+
+# ANCHOR: memo
+memo fn score(n, bonus) = n * 10 + bonus         # everything it depends on is an argument
+
+test score(1, 0) == 10 && score(1, 5) == 15
+# ANCHOR_END: memo
+
+# ANCHOR: key
+test "missing keys" {
+  var seen = [:]
+  for w in words("a b a") {
+    seen[w] = (get(seen, w) or(0)) + 1
+  }
+  seen == ["a": 2, "b": 1] && seen == counts(words("a b a")) && "z" !in seen
+}
+# ANCHOR_END: key
+
+# ANCHOR: sorted
+arrivals = ["Mo", "Al", "Zed", "Al", "Mo"]
+test list(set(arrivals)) == ["Al", "Mo", "Zed"]            # a set sorts
+test unique(arrivals) == ["Mo", "Al", "Zed"]               # unique keeps first-seen order
+test keys(["b": 1, "a": 2]) == ["a", "b"]                  # a map iterates by key
+test first(#[3, 1, 2]) == 1 && last(#[3, 1, 2]) == 3       # which is what makes these cheap
+# ANCHOR_END: sorted
+
+# ANCHOR: queue
+test "heap keeps duplicates, a set does not" {
+  jobs = [(3, "wrap"), (1, "paint"), (3, "wrap")]
+  var asSet = #[]
+  var asHeap = heap()
+  for (i, job) in enumerate(jobs) {
+    asSet += #[job]
+    push(asHeap, job)
+  }
+  # a set works as a queue if every entry is made different, here by a serial number
+  numbered = #[(cost, i, name) for (i, (cost, name)) in enumerate(jobs)]
+  len(asSet) == 2 && len(asHeap) == 3 && len(numbered) == 3 && pop(asHeap) == (1, "paint")
+}
+# ANCHOR_END: queue

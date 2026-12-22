@@ -1,0 +1,36 @@
+# Appendix B, fixed forms: running programs and tests.
+
+# ANCHOR: print
+fn main(input) {
+  xs = ints(input)
+  print("sorted: " + str(sort(xs)))              # one line on stderr
+  total = print(sum(xs)) * 2                     # print hands its argument back
+  total
+}
+test main("3 1 2") == 12
+# ANCHOR_END: print
+
+# ANCHOR: testbody
+test "sums" {
+  xs = [1, 2, 3]
+  sum(xs) == 6
+}
+test len([1, 2]) == 2
+test len([1, 2]) > 0
+# ANCHOR_END: testbody
+
+# ANCHOR: toplevel
+example = "4\n5\n6"                              # cheap, cannot fail: fine at the top level
+
+fn third(xs) = get(xs, 2) or(())                 # anything that might fail goes in a fn
+test third(ints(example)) == 6
+test third([1, 2]) == ()
+# ANCHOR_END: toplevel
+
+# ANCHOR: newline
+# what main(input) receives has no final newline; what read() and stdin() return still has
+fn total(text) = text |> trim |> split("\n") |> map(int) |> sum
+test total("1\n2\n") == 3 && total("1\n2") == 3
+test lines("1\n2\n") == ["1", "2"]               # lines forgives one trailing newline
+test split("1\n2\n", "\n") == ["1", "2", ""]     # split does not
+# ANCHOR_END: newline

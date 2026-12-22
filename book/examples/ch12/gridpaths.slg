@@ -1,0 +1,92 @@
+# DP on a grid where you may only move right or down
+
+# ANCHOR: field
+field = "1352
+4#16
+213#
+5241"
+
+g = grid(field)
+goal = dims(g) - (1, 1)
+# ANCHOR_END: field
+
+# ANCHOR: count_top
+# routes from p to the goal that never step on a '#'
+memo fn routes(g, goal, p) {
+  if p !in g || g[p] == '#' { return 0 }
+  if p == goal { return 1 }
+  routes(g, goal, p + south) + routes(g, goal, p + east)
+}
+
+test routes(g, goal, (0, 0)) == 4
+# ANCHOR_END: count_top
+
+# ANCHOR: count_up
+# routes from the start to every cell, filled in reading order
+fn routesTo(g) {
+  var ways = [(0, 0): 1]
+  for (p, ch) in g {
+    if ch != '#' && p != (0, 0) {
+      ways[p] = (get(ways, p + north) or(0)) + (get(ways, p + west) or(0))
+    }
+  }
+  ways
+}
+
+test routesTo(g)[goal] == 4
+test routesTo(g)[(2, 2)] == 2
+# ANCHOR_END: count_up
+
+# ANCHOR: cost_top
+# cheapest sum of digits along a route from p to the goal, counting both ends
+far = 1e18                               # stands for "no route"
+
+memo fn cheapest(g, goal, p) {
+  if p !in g || g[p] == '#' { return far }
+  if p == goal { return int(g[p]) }
+  int(g[p]) + min(cheapest(g, goal, p + south), cheapest(g, goal, p + east))
+}
+
+test cheapest(g, goal, (0, 0)) == 15     # 1 4 2 1 2 4 1
+test cheapest(grid("1#\n#1"), (1, 1), (0, 0)) >= far
+# ANCHOR_END: cost_top
+
+# ANCHOR: cost_up
+# cheapest cost from the start to every cell it can reach
+fn costsTo(g) {
+  var cost = [(0, 0): int(g[(0, 0)])]
+  for (p, ch) in g {
+    before = [cost[q] for q in [p + north, p + west] if q in cost]
+    if ch != '#' && before != [] {
+      cost[p] = min(before) + int(ch)
+    }
+  }
+  cost
+}
+
+test costsTo(g)[goal] == 15
+test (1, 1) !in costsTo(g)
+# ANCHOR_END: cost_up
+
+# ANCHOR: local
+# top-down with the cache as a local var: the grid is context, only p is the key
+fn routesFrom(g, goal) {
+  var known = [:]
+  go = { p =>
+    if p !in g || g[p] == '#' { 0 } else if p == goal { 1 } else if p in known { known[p] } else {
+      n = go(p + south) + go(p + east)
+      known[p] = n
+      n
+    }
+  }
+  go((0, 0))
+}
+
+test routesFrom(g, goal) == 4
+# ANCHOR_END: local
+
+# ANCHOR: big
+wide = grid(join(repeat(join(repeat("1", 40)), 40), "\n"))
+test routesFrom(wide, (39, 39)) == 27217014869199032015600
+test routesTo(wide)[(39, 39)] == 27217014869199032015600
+# ANCHOR_END: big

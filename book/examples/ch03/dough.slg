@@ -1,0 +1,72 @@
+# The dough machine
+
+example = "1 5 9
+add 3
+times 2
+cap 20"
+
+# ANCHOR: step
+# each kind of step makes a function from a lump's size to its new size
+fn step("add", n) = { it + n }
+fn step("times", n) = { it * n }
+fn step("cap", n) = { min(it, n) }
+
+test step("add", 3)(5) == 8
+test step("cap", 20)(24) == 20
+test step("cap", 20)(7) == 7
+# ANCHOR_END: step
+
+# ANCHOR: parse
+fn parseStep(line) {
+  [name, n] = words(line)
+  step(name, int(n))
+}
+
+# (the lumps, the card as a list of functions)
+fn parse(input) {
+  rows = lines(input)
+  (ints(rows[0]), drop(rows, 1) |> map(parseStep))
+}
+
+test parse(example)[0] == [1, 5, 9]
+test len(parse(example)[1]) == 3
+# ANCHOR_END: parse
+
+# ANCHOR: run
+# one lump through every step in turn
+fn bake(lump, card) = fold(card) from(lump) { size, f => f(size) }
+
+# every lump through the card
+fn run(lumps, card) = map(lumps, bake(_, card))
+
+test "the example card" {
+  (lumps, card) = parse(example)
+  bake(9, card) == 20 && run(lumps, card) == [8, 16, 20]
+}
+# ANCHOR_END: run
+
+# ANCHOR: part1
+fn part1(input) {
+  (lumps, card) = parse(input)
+  sum(run(lumps, card))
+}
+
+test part1(example) == 44
+# ANCHOR_END: part1
+
+# ANCHOR: part2
+# how many runs change something
+fn settle(lumps, card) if run(lumps, card) == lumps = 0
+fn settle(lumps, card) = 1 + settle(run(lumps, card), card)
+
+fn part2(input) {
+  (lumps, card) = parse(input)
+  settle(lumps, card)
+}
+
+test part2(example) == 2
+# ANCHOR_END: part2
+
+fn main(input) = (part1(input), part2(input))
+
+test main(example) == (44, 2)

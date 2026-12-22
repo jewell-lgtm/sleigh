@@ -1,0 +1,66 @@
+# Enumerating without building the whole list.
+
+# ANCHOR: each
+# hand every ordering of `left` to `visit`, one at a time; nothing is kept
+fn eachOrder(left, sofar, visit) {
+  if len(left) == 0 {
+    visit(sofar)
+  } else {
+    for i in 0..<len(left) {
+      eachOrder(slice(left, 0, i) + drop(left, i + 1), sofar + [left[i]], visit)
+    }
+  }
+}
+
+test "visits them all, in the same order as permutations" {
+  var seen = []
+  eachOrder([1, 2, 3], []) { seen += [it] }
+  seen == permutations([1, 2, 3])
+}
+# ANCHOR_END: each
+
+# ANCHOR: rivals
+guests = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo"]
+rivals = #[("Ada", "Bo"), ("Ada", "Cy"), ("Bo", "Cy"), ("Di", "Ed"), ("Ada", "Di")]
+
+fn quarrel(a, b) = (a, b) in rivals || (b, a) in rivals
+fn peaceful(row) = all(windows(row, 2)) { !quarrel(it[0], it[1]) }
+# ANCHOR_END: rivals
+
+# ANCHOR: count
+fn countPeaceful() {
+  var n = 0
+  eachOrder(guests, []) { if peaceful(it) { n += 1 } }
+  n
+}
+test countPeaceful() == 56
+test countPeaceful() == count(permutations(guests), peaceful)
+# ANCHOR_END: count
+
+# ANCHOR: pruned
+# the same count, never finishing a row that has already gone wrong
+fn peacefulRows(left, prev) {
+  if len(left) == 0 { return 1 }
+  sum([peacefulRows(left - #[g], g) for g in left if prev == () || !quarrel(prev, g)])
+}
+test peacefulRows(set(guests), ()) == 56
+# ANCHOR_END: pruned
+
+# ANCHOR: first
+# the first peaceful row, or () if there is none: stop as soon as one is found
+fn firstRow(left, sofar) {
+  if len(left) == 0 { return sofar }
+  for g in left {
+    if len(sofar) == 0 || !quarrel(sofar[-1], g) {
+      found = firstRow(left - #[g], sofar + [g])
+      if found != () { return found }
+    }
+  }
+  ()
+}
+test firstRow(set(guests), []) == ["Ada", "Ed", "Bo", "Di", "Cy", "Flo"]
+test firstRow(#["Ada", "Bo", "Cy"], []) == ()
+
+# with the builtins: correct, but builds all 720 rows before looking at one
+test find(permutations(guests), peaceful) == ["Ada", "Ed", "Bo", "Di", "Cy", "Flo"]
+# ANCHOR_END: first

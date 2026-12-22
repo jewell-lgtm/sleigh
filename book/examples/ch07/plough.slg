@@ -1,0 +1,71 @@
+# Puzzle: the yard plough
+
+# ANCHOR: input
+example = "..*....
+.*#..*.
+..P.*..
+.*...#.
+....*..
+
+LFRFFRFF"
+# ANCHOR_END: input
+
+# ANCHOR: parse
+fn parse(text) {
+  [yard, program] = paragraphs(text)
+  (grid(yard), program)
+}
+# ANCHOR_END: parse
+
+# ANCHOR: step
+# a state is (position, heading)
+fn step(g, (p, d), 'L') = (p, turnLeft(d))
+fn step(g, (p, d), 'R') = (p, turnRight(d))
+fn step(g, (p, d), 'F') = if get(g, p + d) or('#') == '#' { (p, d) } else { (p + d, d) }
+# ANCHOR_END: step
+
+# ANCHOR: pass
+# every state the plough passes through in one run of the program, the start included
+fn pass(g, program, state) = scan(program) from(state) { s, cmd => step(g, s, cmd) }
+# ANCHOR_END: pass
+
+# ANCHOR: part1
+fn part1(text) {
+  (g, program) = parse(text)
+  trail = pass(g, program, (locate(g, 'P'), north))
+  swept = set(trail |> map { p, d => p })
+  len([p for p in findAll(g, '*') if p in swept])
+}
+
+test part1(example) == 2
+# ANCHOR_END: part1
+
+# ANCHOR: part2
+fn part2(text) {
+  (g, program) = parse(text)
+  var state = (locate(g, 'P'), north)
+  var seen = #[]
+  var swept = #[]
+  while state !in seen {
+    seen += #[state]
+    trail = pass(g, program, state)
+    swept += set(trail |> map { p, d => p })
+    state = last(trail)
+  }
+  len([p for p in findAll(g, '*') if p !in swept])
+}
+
+test part2(example) == 2
+# ANCHOR_END: part2
+
+# ANCHOR: checks
+test "the pieces" {
+  (g, program) = parse(example)
+  start = (locate(g, 'P'), north)
+  blocked = step(g, start, 'F') == start                  # the post at (1, 2) is in the way
+  turned = step(g, start, 'R') == ((2, 2), east)
+  blocked && turned && len(pass(g, program, start)) == len(program) + 1
+}
+# ANCHOR_END: checks
+
+fn main(input) = (part1(input), part2(input))

@@ -1,0 +1,10 @@
+var best = 0
+
+fn record(score) {
+  if score > best { best = score }
+}
+
+fn main() {
+  record(7)
+  best
+}

@@ -1,0 +1,80 @@
+# when a state comes round again, the future is known
+
+# ANCHOR: churn
+# a music box drum: the next tooth is decided by the current one
+fn churn(n) = (n * n + 14) % 1009
+
+seq = iterate(3, churn)
+
+test seq |> take(8) == [3, 23, 543, 235, 753, 974, 230, 446]
+test cycle(seq) == (5, 28)             # 5 steps of lead-in, then a loop of 28
+test seq |> nth(5) == seq |> nth(33)
+# ANCHOR_END: churn
+
+# ANCHOR: nth
+test seq |> nth(1e15) == 420
+# the same by hand: fold the index back into the part we have seen
+test seq |> nth(5 + (1e15 - 5) % 28) == 420
+# ANCHOR_END: nth
+
+# ANCHOR: by_hand
+# what cycle() does: remember when each state was first seen
+fn findCycle(start, step) {
+  var seen = [:]
+  var s = start
+  var t = 0
+  while s !in seen {
+    seen[s] = t
+    s = step(s)
+    t += 1
+  }
+  (seen[s], t - seen[s])
+}
+
+test findCycle(3, churn) == (5, 28)
+# ANCHOR_END: by_hand
+
+# ANCHOR: total
+# the sum of the first n states, for any n: lead-in, whole loops, and a partial loop
+fn total(start, step, n) {
+  (lead, period) = cycle(iterate(start, step))
+  states = iterate(start, step) |> take(lead + period)
+  if n <= lead { return sum(take(states, n)) }
+  loop = drop(states, lead)
+  (laps, extra) = ((n - lead) // period, (n - lead) % period)
+  sum(take(states, lead)) + laps * sum(loop) + sum(take(loop, extra))
+}
+
+test total(3, churn, 3) == 3 + 23 + 543
+test total(3, churn, 500) == sum(seq |> take(500))
+test total(3, churn, 1e15) == 447857142857141847
+# ANCHOR_END: total
+
+# ANCHOR: first
+# the first time something happens: only the lead-in and one loop need checking
+fn firstTime(start, step, wanted) {
+  (lead, period) = cycle(iterate(start, step))
+  hits = [t for (t, s) in enumerate(iterate(start, step) |> take(lead + period)) if wanted(s)]
+  if hits == [] { () } else { hits[0] }
+}
+
+test firstTime(3, churn) { it > 950 } == 5
+test firstTime(3, churn) { it == 5 } == ()          # never: no need to wait forever to know
+# ANCHOR_END: first
+
+# ANCHOR: counter
+# a step counter in the state means no state ever repeats, and nothing can be skipped
+fn counted((t, n)) = (t + 1, churn(n))
+
+test iterate((0, 3), counted) |> take(100) |> unique |> len == 100
+# ANCHOR_END: counter
+
+# ANCHOR: shuttle
+# a shuttle running back and forth between 0 and 4. its position alone is not a state:
+# position 1 is followed by 2 on the way out and by 0 on the way back
+fn shuttle((x, d)) = if (x + d) in 0..4 { (x + d, d) } else { (x - d, -d) }
+
+test iterate((0, 1), shuttle) |> take(10) |> map { it[0] } == [0, 1, 2, 3, 4, 3, 2, 1, 0, 1]
+test cycle(iterate((0, 1), shuttle)) == (1, 8)     # it comes back to 0 facing the other way
+test iterate((0, 1), shuttle) |> nth(1e12) == (0, -1)
+# ANCHOR_END: shuttle

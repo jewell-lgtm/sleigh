@@ -1,0 +1,31 @@
+# count each kind; do not simulate each individual
+
+# ANCHOR: tally
+# add up counts that share a key
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+# ANCHOR_END: tally
+
+# ANCHOR: one
+# snow hares: each month a leveret grows up, and every adult pair has a leveret pair
+fn month("leveret") = ["adult"]
+fn month("adult") = ["adult", "leveret"]
+
+fn slowMonth(hares) = flatMap(hares, month)
+
+test slowMonth(["leveret"]) == ["adult"]
+test iterate(["leveret"], slowMonth) |> nth(4) == ["adult", "leveret", "adult", "adult", "leveret"]
+# ANCHOR_END: one
+
+# ANCHOR: many
+# the same step on a map of kind -> how many
+fn step(pop) = tally([(next, n) for (kind, n) in pop for next in month(kind)])
+
+test step(["adult": 3, "leveret": 2]) == ["adult": 5, "leveret": 3]
+test iterate(["leveret": 1], step) |> nth(5) == counts(iterate(["leveret"], slowMonth) |> nth(5))
+test iterate(["leveret": 1], step) |> nth(120) |> values |> sum == 8670007398507948658051921
+# ANCHOR_END: many
+
+# ANCHOR: counts
+# counts() turns a list of individuals into the starting map
+test counts(["adult", "leveret", "adult"]) == ["adult": 2, "leveret": 1]
+# ANCHOR_END: counts
