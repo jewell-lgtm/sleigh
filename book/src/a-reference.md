@@ -19,7 +19,8 @@ A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read
 | `0xff`, `0b1010`, `1_000`, `1e9` | number literals |
 | `x in xs`, `x !in xs` | membership in a list, set, map (keys), string, range |
 | `a \|> f(b)` | `f(a, b)` |
-| `{ it + 1 }`, `{ a, b => a + b }`, `_ + 1` | functions as values |
+| `{ it + 1 }`, `{ a, b => a + b }`, `_ + 1`, `_ + _` | functions as values; each `_` is the next parameter |
+| `(a, b) = pair`, `[x, ...rest] = xs`, `Rect(w, h) = r` | take a value apart with any pattern |
 | `fn f(x) = ...`, `fn f(x) { ... }`, `memo fn` | definitions |
 | `fn f(a) label(b) = ...` | labeled function, called as `f(1) label(2)` |
 | `type T = A(int) \| B` | sum type |
@@ -44,7 +45,8 @@ A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read
 | `*` `/` `//` `%` | tuple, number | scale, divide or wrap every component |
 | `//` `%` | tuples of equal length | component by component: `(p + d) % dims(g)` wraps around a grid |
 | `-x`, `!b` | number or tuple; bool | negate; not |
-| `== != < > <= >=` | any two values | every value is ordered; values of different kinds order by kind |
+| `== !=` | any two values | |
+| `< > <= >=` | two values of the same kind | numbers, strings, tuples, lists... Ordering an int against a string is an error, and so is `a < b < c` |
 | `&& \|\|` | bools | short-circuit |
 
 An expression continues onto the next line when that line starts with a binary operator other than `-`: `|>`, `&&`, `||`, `==`, `+` and so on.

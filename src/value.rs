@@ -104,7 +104,7 @@ impl Env {
 }
 
 impl Value {
-    fn rank(&self) -> u8 {
+    pub fn rank(&self) -> u8 {
         match self {
             Value::Unit => 0,
             Value::Bool(_) => 1,

@@ -161,7 +161,7 @@ fn run(o: &Opts) -> bool {
         let inp = input_path(o);
         let text = if inp == Path::new("-") { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(&inp) };
         match text {
-            Ok(s) => vec![Value::str(s.trim_end_matches('\n'))],
+            Ok(s) => vec![Value::str(s.replace("\r\n", "\n").trim_end_matches('\n'))],
             Err(_) => {
                 println!("\x1b[33m!\x1b[0m no input at {} — tests passed, skipping main", inp.display());
                 return true;

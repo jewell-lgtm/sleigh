@@ -44,7 +44,7 @@ fn spec(p: &Pat) -> u32 {
         Pat::List(..) | Pat::Tuple(_) => 2,
         Pat::Ctor(_, args) => 3 + args.iter().map(spec).sum::<u32>(),
         Pat::StrPat(_) => 3,
-        Pat::Int(_) | Pat::Str(_) | Pat::Char(_) => 5,
+        Pat::Int(_) | Pat::Str(_) | Pat::Char(_) | Pat::Bool(_) => 5,
     }
 }
 
@@ -524,6 +524,8 @@ impl Interp {
         if self.fns.contains_key(name) {
             return match self.try_dispatch(name, &args)? {
                 Some(v) => Ok(v),
+                // your overloads add to a built-in of the same name instead of hiding it
+                None if crate::builtins::exists(name) => crate::builtins::call(self, name, args),
                 None => Err(format!(
                     "no overload of '{}' matches ({})",
                     name.replace(':', " "),
@@ -643,6 +645,10 @@ impl Interp {
         Ok(match (op, l, r) {
             ("==", a, b) => Bool(a == b),
             ("!=", a, b) => Bool(a != b),
+            (op @ ("<" | ">" | "<=" | ">="), a, b) if a.rank() != b.rank() => {
+                let hint = if matches!(a, Bool(_)) { " (comparisons do not chain: write a < b && b < c)" } else { "" };
+                return Err(format!("cannot order a {} against a {} with {}{}", a.type_name(), b.type_name(), op, hint));
+            }
             ("<", a, b) => Bool(a < b),
             (">", a, b) => Bool(a > b),
             ("<=", a, b) => Bool(a <= b),
@@ -780,8 +786,13 @@ impl Interp {
                 Ok(xs[k as usize].clone())
             }
             (Value::Str(s), Value::Int(n)) => {
-                let n = n.to_usize().ok_or("bad index")?;
-                s.chars().nth(n).map(Value::Char).ok_or_else(|| format!("index {} out of bounds", n))
+                let len = s.chars().count() as i64;
+                let n = n.to_i64().unwrap_or(i64::MAX);
+                let k = if n < 0 { len + n } else { n };
+                if k < 0 || k >= len {
+                    return Err(format!("index {} out of bounds (len {})", n, len));
+                }
+                Ok(Value::Char(s.chars().nth(k as usize).unwrap()))
             }
             (Value::Map(m), k) => m.get(k).cloned().ok_or_else(|| format!("key {:?} not in map", k)),
             _ => Err(format!("cannot index {} with {}", v.type_name(), i.type_name())),
@@ -840,6 +851,11 @@ impl Interp {
             Pat::Int(i) => matches!(v, Value::Int(j) if i == j),
             Pat::Str(s) => matches!(v, Value::Str(t) if **t == **s),
             Pat::Char(c) => matches!(v, Value::Char(d) if c == d),
+            Pat::Bool(b) => matches!(v, Value::Bool(d) if b == d),
+            // a misspelt constructor would otherwise just never match
+            Pat::Ctor(n, _) if !self.ctors.contains_key(n) => {
+                return Err(format!("unknown constructor '{}' in a pattern", n));
+            }
             Pat::Ctor(n, ps) => match v {
                 Value::Variant(m, args) if **m == **n && args.len() == ps.len() => {
                     for (p, a) in ps.iter().zip(args.iter()) {

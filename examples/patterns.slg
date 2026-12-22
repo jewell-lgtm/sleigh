@@ -1,0 +1,42 @@
+# patterns, everywhere they go
+
+type Shape = Rect(int, int) | Dot
+
+# typed patterns in case; the ':' after a string pattern still names captures
+fn kind(v) = match v {
+  case n: int   => "int"
+  case s: str   => "str"
+  case true     => "yes"
+  case false    => "no"
+  case (a, b)   => "pair"
+  case _        => "other"
+}
+test [3, "x", true, false, (1, 2), [1]] |> map(kind) == ["int", "str", "yes", "no", "pair", "other"]
+test match "up7" { case "up{\d+}": n => n } == 7
+
+# any pattern can be taken apart with =
+test "destructuring" {
+  Rect(w, h) = Rect(3, 4)
+  [first, ...rest] = [1, 2, 3]
+  (a, [b, c]) = (1, [2, 3])
+  (w * h, first, rest, a + b + c) == (12, 1, [2, 3], 6)
+}
+
+# each _ is the next parameter
+test [1, 2, 3] |> map(_ * 10) == [10, 20, 30]
+test [1, 2, 3, 4] |> reduce(_ + _) == 10
+test zip([1, 2], [10, 20]) |> map(_ * _) == [10, 40]
+
+# an endless range before `if` in a comprehension
+test ([n * n for n in 1..20 if n % 7 == 0]) == [49, 196]
+test (1..) |> find { it * it > 50 } == 8
+
+# your overloads add to a built-in rather than hiding it
+fn sign(word: str) = if startsWith(word, "-") { -1 } else { 1 }
+test sign("-x") == -1 && sign(-5) == -1 && sign(0) == 0
+
+# strings count from the end too
+test "sleigh"[-1] == 'h' && get("abc", -1) or('?') == 'c' && get([1, 2], -3) or(0) == 0
+
+test paragraphs("a\nb\n\n\nc\n \nd") == ["a\nb", "c", "d"]
+test len(1..<1e12) == 999_999_999_999

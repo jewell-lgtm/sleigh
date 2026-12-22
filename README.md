@@ -100,6 +100,8 @@ match line {
 }
 ```
 
+Other patterns: literals (`0`, `'x'`, `true`), `n: int`, tuples `(a, b)`, lists `[first, ...rest]`, constructors `Rect(w, h)`. The same patterns work in fn parameters, `for`, and on the left of `=`.
+
 Capture types: `{n:int}`, `{c:char}`, `{w:word}`, `{s:str}`, and `{n}`, which becomes an int if the text is a number. A line that matches no case is an error that shows the line.
 
 `match { ... }` with no subject is a one-argument function, so it works directly in a pipeline: `lines |> map(match { ... })`.
@@ -132,6 +134,7 @@ Built-in operators can be overloaded for your own types, and new symbolic operat
 
 ```
 xs |> map(_ * 2)                          # _ makes the argument a function
+xs |> reduce(_ + _)                       # each _ is the next parameter
 xs |> map(wrap(_) mod(5))                 # _ as the whole argument: the call becomes a function
 xs |> filter { it % 2 == 0 }              # trailing block, `it` is the parameter
 xs |> fold(_) from(0) { acc, x => acc + x }
@@ -248,6 +251,8 @@ A function you define replaces a prelude function of the same name.
 - `|>` binds tighter than comparisons, so `xs |> sum == 6` works.
 - A binary operator at the start of a line (`|>`, `&&`, `==`, `+`, anything but `-`) continues the previous expression.
 - `xs[1..3]` and `xs[2..]` slice lists, tuples and strings.
+- `<` and friends only order values of the same kind. `1 < 2 < 3` is an error, not a surprise.
+- A function you define with the name of a native built-in adds overloads to it. With the name of a prelude function it replaces it.
 - `&` and `|` bind looser than comparisons: write `(a & b) == 0`.
 - Statements end at the line end. There is no `;`.
 

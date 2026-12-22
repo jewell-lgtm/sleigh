@@ -170,7 +170,9 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         "paragraphs" => {
             arity(name, a, 1)?;
             let s = want_str(&a[0])?.replace("\r\n", "\n");
-            Value::list(s.trim().split("\n\n").map(Value::str).collect())
+            // one or more blank lines between blocks
+            let gap = regex::Regex::new(r"\n(?:[ \t]*\n)+").unwrap();
+            Value::list(gap.split(s.trim()).map(Value::str).collect())
         }
         "ints" => {
             arity(name, a, 1)?;
@@ -217,6 +219,7 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                 Value::Map(m) => m.len(),
                 Value::Set(s) => s.len(),
                 Value::Heap(h) => h.len(),
+                Value::Range(lo, Some(hi)) => return Ok(Value::Int((hi - lo).max(BigInt::zero()))),
                 v => it.iter(v)?.len(),
             } as i64)
         }
@@ -489,11 +492,12 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             arity(name, a, 3)?;
             match (&a[0], &a[1]) {
                 (Value::Map(m), k) => m.get(k).cloned().unwrap_or_else(|| a[2].clone()),
-                (Value::Str(s), Value::Int(n)) => {
-                    n.to_usize().and_then(|n| s.chars().nth(n)).map(Value::Char).unwrap_or_else(|| a[2].clone())
-                }
-                (Value::List(xs) | Value::Tuple(xs), Value::Int(n)) => {
-                    n.to_usize().and_then(|n| xs.get(n)).cloned().unwrap_or_else(|| a[2].clone())
+                // negative indexes count from the end, as with xs[i]
+                (Value::Str(_) | Value::List(_) | Value::Tuple(_), Value::Int(n)) => {
+                    let xs = it.iter(&a[0])?;
+                    let n = n.to_i64().unwrap_or(i64::MAX);
+                    let k = if n < 0 { xs.len() as i64 + n } else { n };
+                    usize::try_from(k).ok().and_then(|k| xs.get(k)).cloned().unwrap_or_else(|| a[2].clone())
                 }
                 (v, k) => return Err(format!("cannot get {:?} from {}", k, v.type_name())),
             }
