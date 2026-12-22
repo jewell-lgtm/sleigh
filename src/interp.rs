@@ -24,7 +24,14 @@ pub struct Interp {
     pub types: HashMap<String, Vec<String>>,
     pub globals: Env,
     pub tests: Vec<(Option<String>, Expr, usize)>,
+    /// value carried by a `return` on its way up to the enclosing fn
+    ret: RefCell<Option<Value>>,
 }
+
+// Control flow rides the error channel as sentinels no real message can equal.
+const BREAK: &str = "\0break";
+const CONTINUE: &str = "\0continue";
+const RETURN: &str = "\0return";
 
 pub fn int(i: i64) -> Value {
     Value::Int(BigInt::from(i))
@@ -42,7 +49,7 @@ fn spec(p: &Pat) -> u32 {
 }
 
 fn with_line(line: usize, e: String) -> String {
-    if e.starts_with("line ") || line == 0 {
+    if e.starts_with("line ") || e.starts_with('\0') || line == 0 {
         e
     } else {
         format!("line {}: {}", line, e)
@@ -57,6 +64,7 @@ impl Interp {
             types: HashMap::new(),
             globals: Env::root(),
             tests: Vec::new(),
+            ret: RefCell::new(None),
         }
     }
 
@@ -81,6 +89,9 @@ impl Interp {
                 Item::Fn { name, memo, clause } => {
                     if !prelude && self.fns.get(&name).is_some_and(|d| d.prelude) {
                         self.fns.remove(&name);
+                    }
+                    if !prelude {
+                        self.globals.remove(&name);
                     }
                     let d = self.fns.entry(name).or_insert(FnDef { clauses: vec![], memo: None, prelude });
                     if memo {
@@ -114,12 +125,143 @@ impl Interp {
                     return Err(format!("pattern did not match {:?}", v));
                 }
                 for (k, v) in b {
-                    env.set(&k, v);
+                    if let Err(v) = env.assign(&k, v) {
+                        env.set(&k, v);
+                    }
                 }
                 Ok(Value::Unit)
             }
+            Stmt::Var(p, e) => {
+                let v = self.eval(e, env)?;
+                let mut b = Vec::new();
+                if !self.match_pat(p, &v, &mut b)? {
+                    return Err(format!("pattern did not match {:?}", v));
+                }
+                for (k, v) in b {
+                    env.declare(&k, v);
+                }
+                Ok(Value::Unit)
+            }
+            Stmt::OpAssign { name, op, value, line } => {
+                let rhs = self.eval(value, env)?;
+                let (scope, cur) = env.take_var(name).ok_or_else(|| with_line(*line, not_var(name)))?;
+                let new = self.binop(op, cur, rhs).map_err(|e| with_line(*line, e))?;
+                scope.set(name, new);
+                Ok(Value::Unit)
+            }
+            Stmt::SetIndex { name, path, op, value, line } => {
+                let idx = path.iter().map(|i| self.eval(i, env)).collect::<R<Vec<_>>>()?;
+                let rhs = self.eval(value, env)?;
+                let (scope, mut cur) = env.take_var(name).ok_or_else(|| with_line(*line, not_var(name)))?;
+                let r = self.set_path(&mut cur, &idx, op.as_deref(), rhs).map_err(|e| with_line(*line, e));
+                scope.set(name, cur);
+                r.map(|_| Value::Unit)
+            }
+            Stmt::While(cond, body) => {
+                while self.truthy(&self.eval(cond, env)?)? {
+                    if !self.loop_body(body, env)? {
+                        break;
+                    }
+                }
+                Ok(Value::Unit)
+            }
+            Stmt::For(p, e, body) => {
+                let each = |x: Value| -> R<bool> {
+                    let scope = env.child();
+                    let mut b = Vec::new();
+                    if !self.match_pat(p, &x, &mut b)? {
+                        return Err(format!("for pattern did not match {:?}", x));
+                    }
+                    for (k, v) in b {
+                        scope.set(&k, v);
+                    }
+                    self.loop_body(body, &scope)
+                };
+                match self.eval(e, env)? {
+                    // endless sequences are walked lazily: leave with break or return
+                    Value::Range(lo, hi) => {
+                        let mut i = lo;
+                        while hi.as_ref().is_none_or(|h| &i < h) {
+                            if !each(Value::Int(i.clone()))? {
+                                break;
+                            }
+                            i += 1;
+                        }
+                    }
+                    Value::Iterate(st) => {
+                        let mut cur = st.0.clone();
+                        while each(cur.clone())? {
+                            cur = self.apply(&st.1, vec![cur])?;
+                        }
+                    }
+                    v => {
+                        for x in self.iter(&v)? {
+                            if !each(x)? {
+                                break;
+                            }
+                        }
+                    }
+                }
+                Ok(Value::Unit)
+            }
+            Stmt::Break => Err(BREAK.into()),
+            Stmt::Continue => Err(CONTINUE.into()),
+            Stmt::Return(e) => {
+                let v = match e {
+                    Some(e) => self.eval(e, env)?,
+                    None => Value::Unit,
+                };
+                *self.ret.borrow_mut() = Some(v);
+                Err(RETURN.into())
+            }
             Stmt::Expr(e) => self.eval(e, env),
         }
+    }
+
+    /// One pass of a loop body. Ok(false) means the loop was left with `break`.
+    fn loop_body(&self, body: &Expr, env: &Env) -> R<bool> {
+        match self.eval(body, env) {
+            Ok(_) => Ok(true),
+            Err(e) if e == CONTINUE => Ok(true),
+            Err(e) if e == BREAK => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Store into a nested list/map slot, in place when nothing else shares the collection.
+    fn set_path(&self, v: &mut Value, idx: &[Value], op: Option<&str>, rhs: Value) -> R<()> {
+        let (i, rest) = idx.split_first().expect("non-empty index path");
+        let slot: &mut Value = match v {
+            Value::Map(m) => {
+                let m = Rc::make_mut(m);
+                if rest.is_empty() && op.is_none() {
+                    m.insert(i.clone(), rhs);
+                    return Ok(());
+                }
+                m.get_mut(i).ok_or_else(|| format!("key {:?} not in map", i))?
+            }
+            Value::List(xs) => {
+                let len = xs.len() as i64;
+                let n = match i {
+                    Value::Int(n) => n.to_i64().unwrap_or(i64::MAX),
+                    i => return Err(format!("cannot index list with {}", i.type_name())),
+                };
+                let k = if n < 0 { len + n } else { n };
+                if k < 0 || k >= len {
+                    return Err(format!("index {} out of bounds (len {})", n, len));
+                }
+                &mut Rc::make_mut(xs)[k as usize]
+            }
+            v => return Err(format!("cannot assign into a {}", v.type_name())),
+        };
+        if !rest.is_empty() {
+            return self.set_path(slot, rest, op, rhs);
+        }
+        *slot = match op {
+            Some(op) => self.binop(op, std::mem::replace(slot, Value::Unit), rhs)?,
+            None => rhs,
+        };
+        Ok(())
     }
 
     // ---------- expressions ----------
@@ -408,7 +550,11 @@ impl Interp {
                     continue;
                 }
             }
-            let r = self.eval(&c.body, &scope)?;
+            let r = match self.eval(&c.body, &scope) {
+                Err(e) if e == RETURN => self.ret.borrow_mut().take().unwrap_or(Value::Unit),
+                Err(e) if e == BREAK || e == CONTINUE => return Err("break/continue outside a loop".into()),
+                r => r?,
+            };
             if let Some(m) = &d.memo {
                 m.borrow_mut().insert(args.to_vec(), r.clone());
             }
@@ -522,18 +668,34 @@ impl Interp {
             ("+", Str(a), Str(b)) => Value::str(&format!("{}{}", a, b)),
             ("+", Str(a), Char(b)) => Value::str(&format!("{}{}", a, b)),
             ("*", Str(a), Int(n)) => Value::str(&a.repeat(n.to_usize().unwrap_or(0))),
-            ("+", List(a), List(b)) => {
-                let mut v = (*a).clone();
-                v.extend(b.iter().cloned());
-                Value::list(v)
+            // make_mut: when the left side is the only owner (as in `xs += ...`) these update in place
+            ("+", List(mut a), List(b)) => {
+                Rc::make_mut(&mut a).extend(b.iter().cloned());
+                List(a)
             }
-            ("+", Set(a), Set(b)) | ("|", Set(a), Set(b)) => Set(Rc::new(a.union(&b).cloned().collect())),
-            ("-", Set(a), Set(b)) => Set(Rc::new(a.difference(&b).cloned().collect())),
+            ("+", Set(mut a), Set(b)) | ("|", Set(mut a), Set(b)) => {
+                Rc::make_mut(&mut a).extend(b.iter().cloned());
+                Set(a)
+            }
+            ("-", Set(mut a), Set(b)) => {
+                let s = Rc::make_mut(&mut a);
+                for x in b.iter() {
+                    s.remove(x);
+                }
+                Set(a)
+            }
             ("&", Set(a), Set(b)) => Set(Rc::new(a.intersection(&b).cloned().collect())),
-            ("+", Map(a), Map(b)) => {
-                let mut m = (*a).clone();
-                m.extend(b.iter().map(|(k, v)| (k.clone(), v.clone())));
-                Map(Rc::new(m))
+            ("+", Map(mut a), Map(b)) => {
+                Rc::make_mut(&mut a).extend(b.iter().map(|(k, v)| (k.clone(), v.clone())));
+                Map(a)
+            }
+            // map - set of keys
+            ("-", Map(mut a), Set(b)) => {
+                let m = Rc::make_mut(&mut a);
+                for k in b.iter() {
+                    m.remove(k);
+                }
+                Map(a)
             }
             ("+", Tuple(a), Tuple(b)) if a.len() == b.len() => {
                 Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop("+", x.clone(), y.clone())).collect::<R<_>>()?))
@@ -679,6 +841,10 @@ impl Interp {
             }
         })
     }
+}
+
+fn not_var(name: &str) -> String {
+    format!("cannot update '{}': declare it with `var {} = ...` first", name, name)
 }
 
 pub fn big_to_usize(i: &BigInt) -> R<usize> {

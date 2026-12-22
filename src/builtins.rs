@@ -175,6 +175,15 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             }
             Value::Bool(!want)
         }
+        // a set is ordered, so its ends are cheap: this is what makes a set a priority queue
+        "first" | "min" if matches!(a.as_slice(), [Value::Set(_)]) => match &a[0] {
+            Value::Set(s) => s.first().cloned().ok_or_else(|| format!("{} of an empty set", name))?,
+            _ => unreachable!(),
+        },
+        "last" | "max" if matches!(a.as_slice(), [Value::Set(_)]) => match &a[0] {
+            Value::Set(s) => s.last().cloned().ok_or_else(|| format!("{} of an empty set", name))?,
+            _ => unreachable!(),
+        },
         "min" | "max" => {
             let xs = if a.len() == 1 { it.iter(&a[0])? } else { a.clone() };
             let r = if name == "min" { xs.into_iter().min() } else { xs.into_iter().max() };

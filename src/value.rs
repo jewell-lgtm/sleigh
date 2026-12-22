@@ -2,7 +2,7 @@ use crate::ast::Lambda;
 use num_bigint::BigInt;
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
@@ -34,15 +34,17 @@ pub struct Env(pub Rc<Scope>);
 
 pub struct Scope {
     pub vars: RefCell<HashMap<String, Value>>,
+    /// names declared with `var` in this scope
+    pub muts: RefCell<HashSet<String>>,
     pub parent: Option<Env>,
 }
 
 impl Env {
     pub fn root() -> Env {
-        Env(Rc::new(Scope { vars: RefCell::new(HashMap::new()), parent: None }))
+        Env(Rc::new(Scope { vars: RefCell::new(HashMap::new()), muts: RefCell::new(HashSet::new()), parent: None }))
     }
     pub fn child(&self) -> Env {
-        Env(Rc::new(Scope { vars: RefCell::new(HashMap::new()), parent: Some(self.clone()) }))
+        Env(Rc::new(Scope { vars: RefCell::new(HashMap::new()), muts: RefCell::new(HashSet::new()), parent: Some(self.clone()) }))
     }
     pub fn get(&self, k: &str) -> Option<Value> {
         let mut s = Some(self);
@@ -56,6 +58,41 @@ impl Env {
     }
     pub fn set(&self, k: &str, v: Value) {
         self.0.vars.borrow_mut().insert(k.to_string(), v);
+    }
+    pub fn remove(&self, k: &str) {
+        self.0.vars.borrow_mut().remove(k);
+        self.0.muts.borrow_mut().remove(k);
+    }
+    pub fn declare(&self, k: &str, v: Value) {
+        self.0.muts.borrow_mut().insert(k.to_string());
+        self.set(k, v);
+    }
+    /// The scope holding the nearest `var` named k.
+    fn var_scope(&self, k: &str) -> Option<&Env> {
+        let mut s = Some(self);
+        while let Some(e) = s {
+            if !e.0.muts.borrow().is_empty() && e.0.muts.borrow().contains(k) {
+                return Some(e);
+            }
+            s = e.0.parent.as_ref();
+        }
+        None
+    }
+    /// Reassign the nearest `var` named k. Gives the value back if there is none.
+    pub fn assign(&self, k: &str, v: Value) -> Result<(), Value> {
+        match self.var_scope(k) {
+            Some(e) => {
+                e.set(k, v);
+                Ok(())
+            }
+            None => Err(v),
+        }
+    }
+    /// Move a `var`'s value out (leaving unit) so it can be updated in place, with the scope to put it back in.
+    pub fn take_var(&self, k: &str) -> Option<(Env, Value)> {
+        let e = self.var_scope(k)?;
+        let v = e.0.vars.borrow_mut().insert(k.to_string(), Value::Unit)?;
+        Some((e.clone(), v))
     }
 }
 

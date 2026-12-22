@@ -3,7 +3,7 @@ use crate::lexer::{Tok, Token};
 use std::rc::Rc;
 
 const KEYWORDS: &[&str] = &[
-    "fn", "memo", "type", "test", "match", "case", "if", "else", "for", "in", "true", "false",
+    "fn", "memo", "type", "test", "match", "case", "if", "else", "for", "in", "true", "false", "var", "while", "break", "continue", "return",
 ];
 
 pub struct Parser {
@@ -28,8 +28,16 @@ fn is_upper(s: &str) -> bool {
 /// `x + 1 |> f` both read as expected.
 pub const PIPE_PREC: u8 = 11;
 
+/// `+=` gives `+`. Comparisons end in `=` too, but are not assignments.
+fn assign_op(op: &str) -> Option<&str> {
+    if matches!(op, "==" | "!=" | "<=" | ">=") {
+        return None;
+    }
+    op.strip_suffix('=').filter(|o| !o.is_empty())
+}
+
 fn bin_prec(op: &str) -> Option<u8> {
-    if op == "." || op == "!" {
+    if op == "." || op == "!" || assign_op(op).is_some() {
         return None;
     }
     if op == "|>" {
@@ -375,16 +383,71 @@ impl Parser {
         Ok(stmts)
     }
 
+    fn head_expr(&mut self) -> PResult<Expr> {
+        let nb = std::mem::replace(&mut self.no_block, true);
+        let e = self.expr();
+        self.no_block = nb;
+        e
+    }
+
     fn stmt(&mut self) -> PResult<Stmt> {
-        let e = self.expr()?;
-        if *self.peek() == Tok::Eq {
-            self.advance();
-            self.skip_nl();
-            let pat = expr_to_pat(&e).ok_or_else(|| format!("{}: invalid assignment target", self.line()))?;
-            let v = self.expr()?;
-            return Ok(Stmt::Let(pat, v));
+        if let Tok::Ident(kw) = self.peek().clone() {
+            match kw.as_str() {
+                "var" => {
+                    self.advance();
+                    let pat = self.pattern(false)?;
+                    self.expect(Tok::Eq, "'=' after var name")?;
+                    self.skip_nl();
+                    return Ok(Stmt::Var(pat, self.expr()?));
+                }
+                "while" => {
+                    self.advance();
+                    let cond = self.head_expr()?;
+                    return Ok(Stmt::While(cond, self.body()?));
+                }
+                "for" => {
+                    self.advance();
+                    let pat = self.pattern(false)?;
+                    if !self.is_ident("in") {
+                        return self.err("expected 'in'");
+                    }
+                    self.advance();
+                    let it = self.head_expr()?;
+                    return Ok(Stmt::For(pat, it, self.body()?));
+                }
+                "break" | "continue" => {
+                    self.advance();
+                    return Ok(if kw == "break" { Stmt::Break } else { Stmt::Continue });
+                }
+                "return" => {
+                    self.advance();
+                    let bare = matches!(self.peek(), Tok::Newline | Tok::RBrace | Tok::Eof);
+                    return Ok(Stmt::Return(if bare { None } else { Some(self.expr()?) }));
+                }
+                _ => {}
+            }
         }
-        Ok(Stmt::Expr(e))
+        let line = self.line();
+        let e = self.expr()?;
+        let op = match self.peek() {
+            Tok::Eq => None,
+            Tok::Op(o) if assign_op(o).is_some() => assign_op(o).map(str::to_string),
+            _ => return Ok(Stmt::Expr(e)),
+        };
+        self.advance();
+        self.skip_nl();
+        let value = self.expr()?;
+        if let Some((name, path)) = index_target(&e) {
+            return Ok(Stmt::SetIndex { name, path, op, value, line });
+        }
+        match (op, &e) {
+            (Some(op), Expr::Var(name, _)) => Ok(Stmt::OpAssign { name: name.clone(), op, value, line }),
+            (None, _) => {
+                let pat = expr_to_pat(&e).ok_or_else(|| format!("{}: invalid assignment target", line))?;
+                Ok(Stmt::Let(pat, value))
+            }
+            _ => Err(format!("{}: invalid assignment target", line)),
+        }
     }
 
     // ---------- expressions ----------
@@ -914,6 +977,21 @@ fn replace_ph(e: Expr, n: &str) -> Expr {
         Expr::List(xs) => Expr::List(xs.into_iter().map(|x| replace_ph(x, n)).collect()),
         Expr::Set(xs) => Expr::Set(xs.into_iter().map(|x| replace_ph(x, n)).collect()),
         other => other,
+    }
+}
+
+/// `m[a][b]` as ("m", [a, b])
+fn index_target(e: &Expr) -> Option<(String, Vec<Expr>)> {
+    match e {
+        Expr::Index { e, idx, .. } => match &**e {
+            Expr::Var(n, _) => Some((n.clone(), vec![(**idx).clone()])),
+            inner => {
+                let (n, mut path) = index_target(inner)?;
+                path.push((**idx).clone());
+                Some((n, path))
+            }
+        },
+        _ => None,
     }
 }
 
