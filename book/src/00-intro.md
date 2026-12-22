@@ -6,7 +6,9 @@ This book has three parts.
 
 - **Part I** is the language. Five short chapters, in order. If you have written any modern language you will be through them quickly.
 - **Part II** is technique: one chapter per family of puzzle, from parsing to linear algebra. Each stands alone, so read them in whatever order your current puzzle demands.
-- **Part III** is reference: the whole standard library, the things that trip people up, what is fast and what is slow, and the answers to the exercises.
+- **Part III** is method: how to break an unfamiliar puzzle into parts a computer can do, and how to tell which technique it is asking for. Read it after Part II, or dip into it earlier when a puzzle leaves you with no idea where to start.
+- **Part IV** goes further into two areas that come up again and again: the rest of graph theory, and modular arithmetic.
+- **Part V** is reference: the whole standard library, the things that trip people up, what is fast and what is slow, and the answers to the exercises.
 
 ## The puzzles are invented
 

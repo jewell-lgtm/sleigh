@@ -1,0 +1,65 @@
+# Puzzle: the bell towers.
+
+# ANCHOR: parse
+# a peal is a list of (period, first)
+fn parse(text) = paragraphs(text) |> map { block =>
+  lines(block) |> map(match {
+    case "bell every {period:int} first {first:int}" => (period, first)
+  })
+}
+# ANCHOR_END: parse
+
+# ANCHOR: slow
+fn rings((period, first), t) = t >= first && (t - first) % period == 0
+
+# minute by minute
+fn togetherSlow(peal) = find(0..) { t => all(peal) { rings(it, t) } }
+
+fn part1(text) = togetherSlow(parse(text)[0])
+# ANCHOR_END: slow
+
+# ANCHOR: fast
+# each bell is one congruence: t == first (mod period)
+fn together(peal) {
+  sol = crt(peal |> map { period, first => (first % period, period) })
+  if sol == () { return () }
+  (r, m) = sol
+  latest = max(peal |> map { period, first => first })
+  latest + (r - latest) % m                      # the first solution once every bell has begun
+}
+
+fn part2(text) = parse(text) |> map(together) |> filter { it != () } |> sum
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: fast
+
+# ANCHOR: tests
+example = "bell every 4 first 1
+bell every 6 first 3
+bell every 5 first 2
+
+bell every 4 first 1
+bell every 6 first 2
+
+bell every 2520 first 1829
+bell every 3003 first 2774
+bell every 3211 first 2046
+bell every 4199 first 2787
+bell every 65537 first 17920"
+
+peals = parse(example)
+test peals[1] == [(4, 1), (6, 2)]
+test part1(example) == 57
+test together(peals[0]) == 57
+test together(peals[1]) == ()
+test together(peals[2]) == 61_803_398_874_989
+test all(peals[2]) { rings(it, 61_803_398_874_989) }
+test peals[2] |> map { period, first => period } |> reduce(lcm) == 99_167_419_030_680
+test part2(example) == 57 + 61_803_398_874_989
+
+# a bell that starts late: the answer must not come before its first ring
+test together([(3, 0), (5, 20)]) == 30 && togetherSlow([(3, 0), (5, 20)]) == 30
+# every small peal agrees with the slow way
+fn agrees(peal) = together(peal) == () || together(peal) == togetherSlow(peal)
+test all([[(4, a), (6, b), (9, c)] for a in 0..3 for b in 0..5 for c in 0..8], agrees)
+# ANCHOR_END: tests

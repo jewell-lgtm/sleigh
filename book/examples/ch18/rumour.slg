@@ -1,0 +1,85 @@
+# Puzzle: the rumour
+
+example = "ada: bo cy
+bo: ada dee
+cy: ada dee
+dee: bo cy eve
+eve: dee fay
+fay: eve"
+
+# ANCHOR: parse
+# name -> the friends that person tells
+fn parse(text) {
+  rows = lines(text) |> map(match { case "{who:word}: {told:str}" => (who, words(told)) })
+  [who: told for (who, told) in rows]
+}
+
+test parse(example)["dee"] == ["bo", "cy", "eve"]
+test len(parse(example)) == 6
+# ANCHOR_END: parse
+
+# ANCHOR: check
+# is every friendship written down from both sides? worth knowing before relying on it
+fn mutual(friends) = all([(a, b) for (a, told) in friends for b in told]) { a, b => a in friends[b] }
+
+test mutual(parse(example))
+# ANCHOR_END: check
+
+# ANCHOR: hand
+# one evening, exactly as in the hand trace: everyone who knows tells their friends
+fn evening(knows, friends) = knows + set([f for who in knows for f in friends[who]])
+
+village = parse(example)
+
+test evening(#["ada"], village) == #["ada", "bo", "cy"]
+test evening(#["ada", "bo", "cy"], village) == #["ada", "bo", "cy", "dee"]
+test iterate(#["ada"]) { evening(it, village) } |> nth(4) |> len == 6
+# ANCHOR_END: hand
+
+# ANCHOR: slow
+# evenings until everyone knows, by replaying the trace
+fn evenings(friends, start) {
+  var knows = #[start]
+  var n = 0
+  while len(knows) < len(friends) {
+    knows = evening(knows, friends)
+    n += 1
+  }
+  n
+}
+
+test evenings(village, "ada") == 4
+test evenings(village, "dee") == 2
+# ANCHOR_END: slow
+
+# ANCHOR: bfs
+# the same question to the library: the furthest anyone is from the start
+fn spread(friends, start) = max(values(bfs(start) { friends[it] }))
+
+fn part1(input) = spread(parse(input), "ada")
+
+test bfs("ada") { village[it] } == ["ada": 0, "bo": 1, "cy": 1, "dee": 2, "eve": 3, "fay": 4]
+test part1(example) == 4
+test keys(village) |> all { spread(village, it) == evenings(village, it) }
+# ANCHOR_END: bfs
+
+# ANCHOR: part2
+# the best person to tell first: (evenings, name), earliest name on a tie
+fn part2(input) {
+  friends = parse(input)
+  min([(spread(friends, who), who) for who in keys(friends)])
+}
+
+test part2(example) == (2, "dee")
+# ANCHOR_END: part2
+
+# ANCHOR: guard
+# someone with no route to them never hears: say so instead of looping or lying
+fn spreadAll(friends, start) {
+  heard = bfs(start) { friends[it] }
+  if len(heard) < len(friends) { () } else { max(values(heard)) }
+}
+
+test spreadAll(village, "ada") == 4
+test spreadAll(village + ["gus": []], "ada") == ()
+# ANCHOR_END: guard

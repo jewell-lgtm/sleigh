@@ -1,0 +1,19 @@
+# when the answer is a formula
+
+# ANCHOR: maths
+# everyone at the party clinks glasses with everyone else: how many clinks?
+fn clinksLoop(n) = count(pairs(1..n))
+fn clinks(n) = n * (n - 1) // 2
+
+test clinksLoop(30) == clinks(30)
+test clinks(1e9) == 499999999500000000
+
+# one lamp flashes every 6 seconds, one every 10, one every 21: when do all three next flash together?
+test [6, 10, 21] |> reduce(lcm) == 210
+
+# a marker moves 7 places round a ring of 12, a trillion times: where is it?
+test (7 * 1e12) % 12 == 4
+
+# the last three digits of 7 to the power of a trillion
+test pow(7, 1e12) mod(1000) == 1
+# ANCHOR_END: maths

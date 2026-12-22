@@ -1,0 +1,33 @@
+# puzzle (a decoy): The Rain Barrels
+
+# ANCHOR: moves
+# two barrels that hold at most `cap` litres each; anything over the brim is lost
+fn pour((a, b), (da, db), cap) = (min([a + da, cap]), min([b + db, cap]))
+# the tap lets up to 4 litres out of each barrel
+fn drain((a, b)) = (max([a - 4, 0]), max([b - 4, 0]))
+
+fn moves(s, cap) = [pour(s, (3, 5), cap), pour(s, (7, 2), cap), drain(s)]
+# ANCHOR_END: moves
+
+# ANCHOR: order
+test pour(drain((0, 0)), (3, 5), 12) == (3, 5)
+test drain(pour((0, 0), (3, 5), 12)) == (0, 1)       # the same two moves, the other way round
+test pour(pour((0, 8), (3, 5), 12), (3, 5), 12) == (6, 12)      # the second pour added only (3, 0)
+# ANCHOR_END: order
+
+# ANCHOR: wrong
+# what the equations say, if you pretend: x pours of (3, 5), y of (7, 2), z drains of (-4, -4)
+fn pretend(x, y, z) = (3, 5) * x + (7, 2) * y - (4, 4) * z
+
+test pretend(1, 1, 0) == (10, 7)
+test pretend(20, 8, 26) == (12, 12)                  # the smallest whole solution: 54 moves
+# ANCHOR_END: wrong
+
+# ANCHOR: bfs
+fn fewest(target, cap) = bfs((0, 0)) to(target) { moves(it, cap) }
+
+test fewest((10, 7), 12) == 2
+test fewest((12, 12), 12) == 3                       # pour, pour, pour, and let the brim do the rest
+test fewest((5, 5), 12) == 5
+test fewest((150, 90), 200) == 33
+# ANCHOR_END: bfs

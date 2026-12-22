@@ -156,6 +156,7 @@ These need a `var`, and change it in place.
 
 | Function | Result |
 |---|---|
+| `dot(a, b)` **(prelude)** | sum of the products, component by component |
 | `abs(n)`, `sign(n)` | magnitude; -1, 0 or 1. On a tuple, of each component |
 | `gcd(a, b)`, `lcm(a, b)` | |
 | `pow(b, e)`, `b ** e` | exact power, `e` a non-negative int |
@@ -201,6 +202,11 @@ All **(prelude)**. The trailing block receives a node and returns its neighbours
 | `floodfill(start) { ... }` | set of reachable nodes |
 | `components(nodes) { ... }` | list of sets of connected nodes |
 | `dfs(start) { ... }` | nodes in depth-first order |
+| `graph(pairs)`, `digraph(pairs)` **(prelude)** | adjacency map of sets from `(a, b)` links: both ways, or `a` to `b` only |
+| `disjoint(nodes)` **(prelude)** | disjoint sets (union-find), every node in a group of its own. Keep it in a `var` |
+| `unite(d, a, b)` | join the groups of `a` and `b`, in place; `true` if they were apart. New nodes are added as they appear |
+| `group(d, x)`, `groupSize(d, x)` | the representative of `x`'s group; how many are in it |
+| `groups(d)` **(prelude)** | the groups, as a list of sets |
 | `toposort(nodes) { needs(it) }` | every node after the nodes it needs; an error if they go round in a circle |
 | `dijkstra(start) { [(next, cost), ...] }` | map from each reachable node to its cheapest cost |
 | `dijkstra(start) to(goal) { ... }` | cheapest cost |

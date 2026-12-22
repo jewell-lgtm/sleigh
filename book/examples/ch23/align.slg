@@ -1,0 +1,69 @@
+# Cycles lining up: lcm when they start together, the Chinese remainder theorem when not.
+
+fn solveLinear(a, b, m) {
+  g = gcd(a, m)
+  if b % g != 0 { return () }
+  step = m // g
+  if step == 1 { return (0, 1) }
+  first = (b // g) * inverse(a // g) mod(step) % step
+  (first, step)
+}
+
+# ANCHOR: together
+# three lamps blink every 4, 6 and 10 seconds, all of them at second 0
+fn allBlink(t, periods) = all(periods) { t % it == 0 }
+test find(1..) { allBlink(it, [4, 6, 10]) } == 60
+test [4, 6, 10] |> reduce(lcm) == 60
+test product([4, 6, 10]) == 240                  # the product is a common multiple, not the least
+# ANCHOR_END: together
+
+# ANCHOR: byhand
+# t % 4 == 1 and t % 9 == 5. Walk along the numbers that satisfy the first: 1, 5, 9, 13, ...
+# One of the first nine of them must satisfy the second.
+fn mergeWalk((r1, m1), (r2, m2)) {
+  var t = r1
+  while t % m2 != r2 {
+    t += m1
+  }
+  (t, lcm(m1, m2))
+}
+test mergeWalk((1, 4), (5, 9)) == (5, 36)
+test [t for t in 0..<72 if t % 4 == 1 && t % 9 == 5] == [5, 41]     # and again every 36
+# ANCHOR_END: byhand
+
+# ANCHOR: merge
+# The same without the walk. Write t = r1 + m1 * k and ask which k make it right mod m2:
+#   m1 * k == r2 - r1  (mod m2)
+# That is a linear congruence in k. No k means no t.
+fn merge((r1, m1), (r2, m2)) {
+  sol = solveLinear(m1, r2 - r1, m2)
+  if sol == () { return () }
+  (k, _) = sol
+  both = lcm(m1, m2)
+  ((r1 + m1 * k) % both, both)
+}
+test merge((1, 4), (5, 9)) == (5, 36)
+test merge((3, 4), (5, 6)) == (11, 12)           # 4 and 6 share a factor: period 12, not 24
+test merge((1, 4), (4, 6)) == ()                 # odd and even at once
+# ANCHOR_END: merge
+
+# ANCHOR: fold
+# any number of congruences: fold them into one, giving up as soon as two clash
+fn mergeAll(pairs) = fold(pairs) from((0, 1)) { acc, pair =>
+  if acc == () { () } else { merge(acc, pair) }
+}
+test mergeAll([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+test mergeAll([(3, 4), (5, 6), (2, 9)]) == (11, 36)
+test mergeAll([(3, 4), (5, 6), (1, 9)]) == ()
+test mergeAll([]) == (0, 1)
+
+# the builtin does the same
+test crt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+test crt([(3, 4), (5, 6), (2, 9)]) == (11, 36) && crt([(3, 4), (5, 6), (1, 9)]) == ()
+# ANCHOR_END: fold
+
+# ANCHOR: after
+# the first solution at or after a given moment
+fn firstFrom((r, m), start) = start + (r - start) % m
+test firstFrom((23, 105), 0) == 23 && firstFrom((23, 105), 24) == 128 && firstFrom((23, 105), 128) == 128
+# ANCHOR_END: after

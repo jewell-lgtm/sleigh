@@ -1,0 +1,55 @@
+# puzzle: The Lantern Boats
+
+example = "at 0,0 drift 3,1
+at 20,10 drift -1,-1
+at 12,0 drift 0,2
+at 9,-9 drift 1,5
+at 2,2 drift 3,1
+at 15,5 drift 1,1
+at 14,2 drift 1,3"
+
+# ANCHOR: parse
+fn parse(text) = text |> lines |> map(match {
+  case "at {x:int},{y:int} drift {dx:int},{dy:int}" => ((x, y), (dx, dy))
+})
+# ANCHOR_END: parse
+
+# ANCHOR: naive
+# watch every pair, minute by minute
+fn bumpNaive(((p, v), (q, w)), limit) = find(0..limit) { t => p + v * t == q + w * t }
+
+fn part1(input) = count(pairs(parse(input))) { bumpNaive(it, 100) != () }
+# ANCHOR_END: naive
+
+# ANCHOR: solve
+# p + v * t == q + w * t   is   (v - w) * t == q - p: one equation per axis, one unknown.
+# The time they share a point, or () if never.
+fn bump(((p, v), (q, w))) {
+  gap = q - p
+  closing = v - w
+  times = unique([g / c for (g, c) in zip(gap, closing) if c != 0])
+  stuck = any(zip(gap, closing)) { g, c => c == 0 && g != 0 }
+  if stuck || len(times) > 1 { return () }       # an axis never closes, or the axes disagree
+  if times == [] { return 0 }                    # same place, same drift: together from the start
+  if times[0] >= 0 { times[0] } else { () }      # they met in the past
+}
+
+fn part2(input, k) {
+  boats = [(p * k, v) for (p, v) in parse(input)]
+  pairs(boats) |> map(bump) |> filter { it != () && den(it) == 1 } |> sum
+}
+# ANCHOR_END: solve
+
+# ANCHOR: tests
+boats = parse(example)
+test bump((boats[0], boats[1])) == 5
+test bump((boats[0], boats[2])) == ()                # the axes disagree: 4 minutes and -1 / 1
+test bump((boats[0], boats[4])) == ()                # same drift, different place
+test bump((boats[2], boats[3])) == 3
+test bump((boats[1], boats[5])) == 5 / 2             # between two minutes
+test bump((boats[2], boats[6])) == ()                # two minutes ago
+test all(pairs(boats)) { p => bumpNaive(p, 100) == bump(p) || den(bump(p)) > 1 }
+test part1(example) == 2
+test part2(example, 1) == 8
+test part2(example, 10 ** 6) == 10_500_000
+# ANCHOR_END: tests

@@ -1,0 +1,100 @@
+# squeezing a maze of corridors into a graph of junctions
+
+# ANCHOR: input
+maze = "###################
+#S................#
+#.###.###.###.###.#
+#.###.###.###.###.#
+#.###.###.###.###.#
+#.................#
+#.###.###.###.###.#
+#.###.###.###.###.#
+#.###.###.###.###.#
+#.................#
+#.###.###.###.#####
+#.###.###.###.#####
+#.###.###.###.#####
+#.###.............#
+#####.###.###.###.#
+#####.###.###.###.#
+#####.###.###.###.#
+#.............###E#
+###################"
+# ANCHOR_END: input
+
+fn cells(text) {
+  g = grid(text)
+  [p: #[q for q in neighbors4(p) within(g) if g[q] != '#'] for (p, ch) in g if ch != '#']
+}
+
+# ANCHOR: compress
+fn compress(open, extra) {
+  hubs = #[p for (p, ns) in open if len(ns) != 2] + extra
+  var roads = [h: [] for h in hubs]
+  for h in hubs {
+    for step in open[h] {
+      var prev = h
+      var cur = step
+      var length = 1
+      while cur !in hubs {
+        next = first(open[cur] - #[prev])
+        prev = cur
+        cur = next
+        length += 1
+      }
+      roads[h] += [(cur, length)]
+    }
+  }
+  roads
+}
+
+test "133 open cells, 20 junctions and dead ends" {
+  open = cells(maze)
+  roads = compress(open, #[])
+  (len(open), len(roads), roads[(5, 5)]) == (133, 20, [((1, 5), 4), ((5, 1), 4), ((5, 9), 4), ((9, 5), 4)])
+}
+# ANCHOR_END: compress
+
+# ANCHOR: slow
+var cellCalls = 0
+
+fn longestByCell(open, p, goal, seen) {
+  cellCalls += 1
+  if p == goal { return 0 }
+  var best = ()
+  for q in open[p] {
+    if q !in seen {
+      rest = longestByCell(open, q, goal, seen + #[q])
+      if rest != () && (best == () || rest + 1 > best) { best = rest + 1 }
+    }
+  }
+  best
+}
+# ANCHOR_END: slow
+
+# ANCHOR: fast
+var hubCalls = 0
+
+fn longestByHub(roads, h, goal, seen) {
+  hubCalls += 1
+  if h == goal { return 0 }
+  var best = ()
+  for (next, length) in roads[h] {
+    if next !in seen {
+      rest = longestByHub(roads, next, goal, seen + #[next])
+      if rest != () && (best == () || rest + length > best) { best = rest + length }
+    }
+  }
+  best
+}
+
+test "same answer, far fewer calls" {
+  g = grid(maze)
+  start = locate(g, 'S')
+  goal = locate(g, 'E')
+  open = cells(maze)
+  slow = longestByCell(open, start, goal, #[start])
+  fast = longestByHub(compress(open, #[start, goal]), start, goal, #[start])
+  (slow, fast, cellCalls, hubCalls) == (88, 88, 93453, 11641)
+}
+# ANCHOR_END: fast

@@ -1,0 +1,95 @@
+# Chapter 18 answers
+
+# ANCHOR: ex1
+village = ["ada": ["bo", "cy"], "bo": ["ada", "dee"], "cy": ["ada", "dee"],
+           "dee": ["bo", "cy", "eve"], "eve": ["dee", "fay"], "fay": ["eve"]]
+
+# how many people know after this many evenings?
+fn knowing(friends, start, evenings) = count(values(bfs(start) { friends[it] })) { it <= evenings }
+
+test knowing(village, "ada", 0) == 1
+test knowing(village, "ada", 2) == 4
+test knowing(village, "ada", 99) == 6
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# S start, E exit, L a lamp-oil barrel. the lantern holds `full` steps of oil
+cave = "S...#...
+.##.#.#.
+.#L...#E
+.#.##.#.
+...#...."
+
+g = grid(cave)
+
+# state: (position, steps of oil left)
+fn moves((p, oil), full) = [
+  (q, if g[q] == 'L' { full } else { oil - 1 })
+  for q in neighbors4(p) within(g)
+  if g[q] != '#' && oil > 0
+]
+
+fn escape(full) = bfs((locate(g, 'S'), full)) to { p, oil => g[p] == 'E' } { moves(it, full) }
+
+test escape(13) == 13         # straight there
+test escape(12) == 15         # not enough to go straight: a detour by the barrel
+test escape(9) == 15
+test escape(8) == ()
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# stretches of days whose total is a multiple of k: two running totals with the same
+# remainder have a multiple of k between them
+fn multiples(xs, k) {
+  var seen = [:]
+  var found = 0
+  totals = scan(xs) from(0) { t, x => t + x }
+  for t in totals {
+    found += get(seen, t % k) or(0)
+    seen[t % k] = (get(seen, t % k) or(0)) + 1
+  }
+  found
+}
+
+fn slowCount(xs, k) = count([(i, j) for i in 0..<len(xs) for j in i..<len(xs) if sum(xs[i..j]) % k == 0])
+
+fn noise(seed, n) = iterate(seed) { (it * 37 + 11) % 101 } |> take(n) |> map { it % 9 - 3 }
+
+test multiples([3, 4, -2, 5, 1, -1, 6], 5) == slowCount([3, 4, -2, 5, 1, -1, 6], 5)
+test all(1..40) { seed => multiples(noise(seed, 12), 4) == slowCount(noise(seed, 12), 4) }
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# ovens are (bake time, warm-up). loaves out of one oven by a given minute
+fn out((t, warm), minute) = max(0, (minute - warm) // t)
+
+fn fast(ovens, loaves) {
+  worst = min([warm + loaves * t for (t, warm) in ovens])
+  bisect(0, worst) { minute => sum([out(o, minute) for o in ovens]) >= loaves }
+}
+
+fn slow(ovens, loaves) {
+  var due = heap([(warm + t, t) for (t, warm) in ovens])
+  var at = 0
+  for n in 1..loaves {
+    (at, t) = pop(due)
+    push(due, (at + t, t))
+  }
+  at
+}
+
+test fast([(3, 0), (5, 0)], 4) == 9
+test fast([(3, 10), (5, 0)], 4) == 15      # 5, 10, 13, 15
+test all(1..50) { n => fast([(3, 10), (5, 0), (2, 30)], n) == slow([(3, 10), (5, 0), (2, 30)], n) }
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+# steps, at a million a second, turned into a verdict
+fn verdict(steps) = if steps <= 5e6 { "fine" } else if steps <= 1e8 { "a wait" } else { "no" }
+
+test verdict(product(1..9)) == "fine"            # every order of 9 parcels
+test verdict(2 ** 30) == "no"                    # every subset of 30 parcels
+test verdict(3000 ** 2) == "a wait"              # every pair of 3000 points
+test verdict(200_000 * 18) == "fine"             # sorting 200 000 numbers, then one pass
+test verdict(1e12) == "no"                       # stepping a simulation a trillion times
+# ANCHOR_END: ex5

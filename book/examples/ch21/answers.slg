@@ -1,0 +1,75 @@
+# answers to the exercises of chapter 21
+
+# ANCHOR: ex1
+# signs * s + letters * l == total, for two invoices
+fn rates((n1, k1, t1), (n2, k2, t2)) {
+  det = n1 * k2 - k1 * n2
+  ((t1 * k2 - k1 * t2) / det, (n1 * t2 - t1 * n2) / det)
+}
+
+invoices = [(12, 340, 1730), (5, 96, 561), (8, 100, 710), (20, 50, 1085)]
+(perSign, perLetter) = rates(invoices[0], invoices[1])
+
+test (perSign, perLetter) == (45, 7 / 2)
+test [n * perSign + k * perLetter == t for (n, k, t) in invoices] == [true, true, true, false]
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# a state is a bitmask of lit lamps; a move flips two different lamps
+fn flips(n) = [(1 << i) | (1 << j) for i in 0..<n for j in (i + 1)..<n]
+fn lit(mask) = count(base(mask, 2)) { it == '1' }
+
+fn canDarken(mask) = lit(mask) % 2 == 0
+
+test bfs(0b000011111) to(0) { s => [s ^ f for f in flips(9)] } == ()
+test bfs(0b000011011) to(0) { s => [s ^ f for f in flips(9)] } == 2
+test !canDarken(0b000011111) && canDarken(0b000011011)
+test all(0..<64) { s => canDarken(s) == (bfs(s) to(0) { t => [t ^ f for f in flips(6)] } != ()) }
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# a bell that first rings at minute `first` and then every `every` minutes
+fn together(bells) = crt([(first % every, every) for (first, every) in bells])
+
+test together([(5, 12), (11, 18)]) == (29, 36)
+test together([(5, 12), (11, 18), (4, 10)]) == ()
+test together([(5, 12), (11, 18), (9, 10)]) == (29, 180)
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+fn differences(xs) = [b - a for [a, b] in windows(xs, 2)]
+fn lagrange(points, x) = sum([y * product([(x - xj) / (xi - xj) for (xj, _) in points if xj != xi]) for (xi, y) in points])
+
+seen = [3, 11, 25, 45, 71, 103]
+test differences(differences(seen)) == [6, 6, 6, 6]
+points = [(1, 3), (2, 11), (3, 25)]
+test [lagrange(points, n) for n in 4..6] == [45, 71, 103]
+test lagrange(points, 10 ** 9) == 2999999999000000001
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn add(n) = n + 5
+fn double(n) = n * 2
+
+test add(double(1)) == 7 && double(add(1)) == 12        # order matters: not linear
+test bfs(1) to(101) { [add(it), double(it)] |> filter { it <= 101 } } == 6
+test bfs(1) to(100) { [add(it), double(it)] |> filter { it <= 100 } } == ()
+# why 100 is out of reach: neither button can ever produce a multiple of 5 from a non-multiple
+test all(1..200) { it % 5 == 0 || (add(it) % 5 != 0 && double(it) % 5 != 0) }
+# ANCHOR_END: ex5
+
+# ANCHOR: ex6
+fn evening((a, b)) = (a * 2 / 3 + b / 4, a / 3 + b * 3 / 4)
+
+# at rest, as many leave A as arrive: a / 3 == b / 4, and nobody is lost: a + b == total
+fn rest(total) {
+  a = total / (1 + 4 / 3)
+  (a, total - a)
+}
+
+test rest(1400) == (600, 800)
+test evening((600, 800)) == (600, 800)
+test sum(iterate((1400, 0), evening) |> nth(25)) == 1400
+(a25, _) = iterate((1400, 0), evening) |> nth(25)
+test abs(a25 - 600) < 1 / 1000
+# ANCHOR_END: ex6

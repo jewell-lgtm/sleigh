@@ -1,0 +1,72 @@
+# Clock arithmetic: what survives a modulus and what does not.
+
+# ANCHOR: reduce
+m = 97
+a = 123_456_789
+b = 987_654_321
+
+# add, subtract, multiply: reduce the inputs, the output, or both. Same remainder.
+test (a + b) % m == (a % m + b % m) % m
+test (a - b) % m == (a % m - b % m) % m
+test (a * b) % m == (a % m) * (b % m) % m
+
+# so a long calculation may be reduced at every step
+fn poly(x) = 5 * x ** 3 - 4 * x * x + 17 * x - 9
+fn polyMod(x, m) {
+  var acc = 5
+  for coeff in [-4, 17, -9] {
+    acc = (acc * x + coeff) % m
+  }
+  acc
+}
+test poly(a) % m == polyMod(a % m, m)
+
+# powers: the base may be reduced, the exponent may NOT
+test a ** 20 % m == (a % m) ** 20 % m
+test 2 ** 100 % 7 != 2 ** (100 % 7) % 7
+test pow(2, 100) mod(7) == 2
+# ANCHOR_END: reduce
+
+# ANCHOR: negative
+# % with a positive modulus never goes negative, so stepping back needs no special case
+test -1 % 12 == 11 && (3 - 5) % 12 == 10 && -25 % 12 == 11
+test (0 - 1) % 60 == 59
+
+# two numbers are "the same on the clock" when their difference is a multiple of m
+fn same(x, y, m) = (x - y) % m == 0
+test same(-1, 11, 12) && same(38, 2, 12) && !same(5, 6, 12)
+
+# the distance round a ring is the shorter of the two ways
+fn ringDistance(x, y, m) = min((x - y) % m, (y - x) % m)
+test ringDistance(1, 11, 12) == 2 && ringDistance(3, 9, 12) == 6
+# ANCHOR_END: negative
+
+# ANCHOR: onebased
+# positions numbered 1..n: shift down, wrap, shift up
+fn wrap1(pos, n) = (pos - 1) % n + 1
+test wrap1(12, 12) == 12 && wrap1(13, 12) == 1 && wrap1(0, 12) == 12 && wrap1(-1, 12) == 11
+test 12 % 12 == 0                                # the bare % puts seat 12 at seat 0
+# ANCHOR_END: onebased
+
+# ANCHOR: cannot
+# division does not survive: 6 and 14 are the same mod 8, their halves are not
+test 6 % 8 == 14 % 8 && (6 // 2) % 8 != (14 // 2) % 8
+
+# comparison does not survive: 100 > 5, but not once both are reduced mod 97
+test 100 > 5 && !(100 % 97 > 5 % 97)
+
+# neither do max, min, sorting, abs, digit sums or "is it a square"
+test max(100, 5) % 97 != max(100 % 97, 5 % 97)
+test sum(digits(100)) != sum(digits(100 % 97))
+
+# cancelling is not safe either: 2 * 3 and 2 * 7 agree mod 8, 3 and 7 do not
+test 2 * 3 % 8 == 2 * 7 % 8 && 3 % 8 != 7 % 8
+# ANCHOR_END: cannot
+
+# ANCHOR: divisibility
+# what does survive is divisibility by anything that divides the modulus
+big = 7 ** 40 + 12
+test (big % 3 == 0) == (big % 3003 % 3 == 0)
+test [big % d == 0 for d in [3, 7, 11, 13]] == [big % 3003 % d == 0 for d in [3, 7, 11, 13]]
+test big % 5 != big % 3003 % 5                   # 5 does not divide 3003: this test is ruined
+# ANCHOR_END: divisibility

@@ -38,6 +38,8 @@ pub struct Interp {
     own: HashMap<String, FnDef>,
     own_globals: Env,
     in_prelude: std::cell::Cell<bool>,
+    /// fn calls still running, so a block that outlived its fn can tell
+    live: RefCell<std::collections::HashSet<u64>>,
 }
 
 /// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
@@ -87,6 +89,7 @@ impl Interp {
             own: HashMap::new(),
             own_globals: Env::root(),
             in_prelude: std::cell::Cell::new(false),
+            live: RefCell::new(std::collections::HashSet::new()),
         }
     }
 
@@ -650,7 +653,9 @@ impl Interp {
             let me = self.frames.get();
             let outer = self.frame.replace(me);
             let was = self.in_prelude.replace(d.prelude);
+            self.live.borrow_mut().insert(me);
             let result = self.eval(&c.body, &scope);
+            self.live.borrow_mut().remove(&me);
             self.in_prelude.set(was);
             self.frame.set(outer);
             self.depth.set(self.depth.get() - 1);
@@ -707,13 +712,24 @@ impl Interp {
                     return Err(format!("recursion went {} calls deep in a block", MAX_DEPTH));
                 }
                 self.depth.set(self.depth.get() + 1);
-                let outer = self.frame.replace(c.home);
+                // A block whose fn has already finished (or that was written outside any fn) is a
+                // function in its own right: `return` inside it returns from the block.
+                let own = if self.live.borrow().contains(&c.home) {
+                    None
+                } else {
+                    self.frames.set(self.frames.get() + 1);
+                    Some(self.frames.get())
+                };
+                let outer = self.frame.replace(own.unwrap_or(c.home));
                 let was = self.in_prelude.replace(c.prelude);
                 let r = self.eval(&c.lambda.body, &scope);
                 self.in_prelude.set(was);
                 self.frame.set(outer);
                 self.depth.set(self.depth.get() - 1);
-                r
+                match r {
+                    Err(e) if e == RETURN && own == Some(self.ret_to.get()) => Ok(self.ret.borrow_mut().take().unwrap_or(Value::Unit)),
+                    r => r,
+                }
             }
             Value::Func(n) => self.call_global(n, args),
             Value::Map(m) if args.len() == 1 => {

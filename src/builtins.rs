@@ -18,11 +18,11 @@ const NAMES: &[&str] = &[
     "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
     "ord", "chr", "int:base", "manhattan",
     "heap", "push", "pop", "shift", "matches", "md5", "merge:with", "cycle", "inverse:mod", "primes", "isPrime",
-    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple", "fail",
+    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple", "fail", "group", "groupSize",
 ];
 
 /// Builtins that change the var named by their first argument; see Interp::mutate.
-pub const MUTATORS: &[&str] = &["push", "pop", "shift"];
+pub const MUTATORS: &[&str] = &["push", "pop", "shift", "unite"];
 
 pub fn mutate(name: &str, target: &mut Value, rest: Vec<Value>) -> R<Value> {
     let empty = |what: &str| format!("{} from an empty {}", name, what);
@@ -47,9 +47,48 @@ pub fn mutate(name: &str, target: &mut Value, rest: Vec<Value>) -> R<Value> {
             }
             return Ok(Rc::make_mut(xs).remove(0));
         }
+        // unite(d, a, b): join the groups of a and b in a disjoint-set map. True if they were apart.
+        ("unite", Value::Map(m)) if rest.len() == 2 => {
+            let m = Rc::make_mut(m);
+            let (ra, sa) = dsu_root(m, &rest[0], true);
+            let (rb, sb) = dsu_root(m, &rest[1], true);
+            if ra == rb {
+                return Ok(Value::Bool(false));
+            }
+            let (big, small) = if sa >= sb { (ra, rb) } else { (rb, ra) };
+            m.insert(small, Value::Tuple(Rc::new(vec![big.clone(), Value::Int(BigInt::from(1))])));
+            m.insert(big.clone(), Value::Tuple(Rc::new(vec![big, Value::Int(sa + sb)])));
+            return Ok(Value::Bool(true));
+        }
         (_, t) => return Err(format!("cannot {} a {} (with {} more arguments)", name, t.type_name(), rest.len())),
     }
     Ok(Value::Unit)
+}
+
+/// The representative of x's group in a disjoint-set map of node -> (parent, size), and the
+/// group's size. A node not seen before is its own group; `add` records it.
+fn dsu_root(m: &mut BTreeMap<Value, Value>, x: &Value, add: bool) -> (Value, BigInt) {
+    let mut cur = x.clone();
+    loop {
+        match m.get(&cur) {
+            Some(Value::Tuple(t)) if t.len() == 2 => {
+                if t[0] == cur {
+                    let size = match &t[1] {
+                        Value::Int(n) => n.clone(),
+                        _ => BigInt::from(1),
+                    };
+                    return (cur, size);
+                }
+                cur = t[0].clone();
+            }
+            _ => {
+                if add {
+                    m.insert(cur.clone(), Value::Tuple(Rc::new(vec![cur.clone(), Value::Int(BigInt::from(1))])));
+                }
+                return (cur, BigInt::from(1));
+            }
+        }
+    }
 }
 
 fn is_prime(n: &BigInt) -> bool {
@@ -344,6 +383,14 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         }
         "first" => it.iter(&a[0])?.into_iter().next().ok_or("first of empty collection")?,
         "last" => it.iter(&a[0])?.into_iter().last().ok_or("last of empty collection")?,
+        // group(d, x): the representative of x's group in a disjoint-set map; groupSize: how many are in it
+        "group" | "groupSize" => {
+            arity(name, a, 2)?;
+            let Value::Map(m) = &a[0] else { return Err(format!("{} takes a disjoint-set map (see disjoint)", name)) };
+            let mut m = (**m).clone();
+            let (root, size) = dsu_root(&mut m, &a[1], false);
+            if name == "group" { root } else { Value::Int(size) }
+        }
         "fail" => return Err(a.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" ")),
         // a piece of a string is a string
         "take" | "drop" if matches!(a.first(), Some(Value::Str(_))) => {

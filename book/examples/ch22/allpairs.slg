@@ -1,0 +1,63 @@
+# the distance between every pair of nodes
+
+# ANCHOR: input
+tolls = [
+  ("forge", "kiln", 4), ("forge", "loom", 11), ("forge", "press", 10),
+  ("kiln", "loom", 5), ("kiln", "vat", 12),
+  ("loom", "press", 3), ("loom", "vat", 6),
+  ("press", "vat", 2),
+]
+sheds = ["forge", "kiln", "loom", "press", "vat"]
+# ANCHOR_END: input
+
+# ANCHOR: floyd
+fn allPairs(nodes, edges) {
+  var d = [(n, n): 0 for n in nodes]
+  for (a, b, w) in edges {
+    d[(a, b)] = w
+    d[(b, a)] = w
+  }
+  for mid in nodes {
+    for a in nodes {
+      for b in nodes {
+        if (a, mid) in d && (mid, b) in d {
+          via = d[(a, mid)] + d[(mid, b)]
+          if (a, b) !in d || via < d[(a, b)] { d[(a, b)] = via }
+        }
+      }
+    }
+  }
+  d
+}
+
+table = allPairs(sheds, tolls)
+
+test table[("forge", "vat")] == 12
+test table[("forge", "loom")] == 9
+test table[("vat", "forge")] == 12
+# ANCHOR_END: floyd
+
+# ANCHOR: each
+fn roads(edges) {
+  var g = [:]
+  for (a, b, w) in edges {
+    g[a] = get(g, a) or([]) + [(b, w)]
+    g[b] = get(g, b) or([]) + [(a, w)]
+  }
+  g
+}
+
+fn allPairsBySearch(nodes, edges) {
+  g = roads(edges)
+  [(a, b): cost for a in nodes for (b, cost) in dijkstra(a) { g[it] }]
+}
+
+test allPairsBySearch(sheds, tolls) == table
+# ANCHOR_END: each
+
+# ANCHOR: use
+test "which shed is the best place for the stores?" {
+  worst = [a: max([table[(a, b)] for b in sheds]) for a in sheds]
+  minBy(sheds) { worst[it] } == "loom" && worst["loom"] == 9
+}
+# ANCHOR_END: use

@@ -1,0 +1,84 @@
+# puzzle: The Wagon Train
+
+example = "A 3 1 cost 5, B 1 2 cost 4, C 2 2 cost 6, haul 40 35
+A 3 1 cost 5, B 1 2 cost 4, C 2 2 cost 5, haul 40 35
+A 2 5 cost 3, B 4 1 cost 3, C 3 3 cost 7, haul 30 30
+A 2 0 cost 1, B 0 2 cost 1, C 2 2 cost 9, haul 7 8"
+
+# ANCHOR: naive
+# every count of A and of B; what is left must be made up of whole C wagons
+fn naive([a1, a2, ca, b1, b2, cb, c1, c2, cc, e, f]) {
+  var best = ()
+  for x in 0..max([e, f]) {
+    for y in 0..max([e, f]) {
+      z = (e - a1 * x - b1 * y) / c1
+      if den(z) == 1 && z >= 0 && a2 * x + b2 * y + c2 * z == f {
+        cost = ca * x + cb * y + cc * z
+        if best == () || cost < best { best = cost }
+      }
+    }
+  }
+  best
+}
+# ANCHOR_END: naive
+
+# ANCHOR: line
+# fix z, and x and y follow by Cramer's rule
+fn given(z, [a1, a2, _, b1, b2, _, c1, c2, _, e, f]) {
+  det = a1 * b2 - b1 * a2
+  x = ((e - c1 * z) * b2 - b1 * (f - c2 * z)) / det
+  y = (a1 * (f - c2 * z) - (e - c1 * z) * a2) / det
+  (x, y, z)
+}
+
+# every solution is start + step * z: a line through the space of (x, y, z)
+fn family(w) {
+  start = given(0, w)
+  (start, given(1, w) - start)
+}
+# ANCHOR_END: line
+
+# ANCHOR: range
+# the whole z for which no count is negative, as (lowest, highest). z itself has step 1,
+# so `lows` is never empty; a wagon that carries something makes `highs` non-empty too.
+fn range((start, step)) {
+  lows = [-s / d for (s, d) in zip(start, step) if d > 0]
+  highs = [-s / d for (s, d) in zip(start, step) if d < 0]
+  (ceil(max(lows)), floor(min(highs)))
+}
+# ANCHOR_END: range
+
+# ANCHOR: cheapest
+fn isWhole(v) = all(v) { den(it) == 1 }
+fn dot(a, b) = sum([x * y for (x, y) in zip(a, b)])
+
+fn cheapest(w) {
+  (start, step) = family(w)
+  costs = (w[2], w[5], w[8])
+  (lo, hi) = range((start, step))
+  # whole solutions come round every `period` values of z
+  period = reduce([den(d) for d in step], lcm)
+  first = find(lo..<(lo + period)) { isWhole(start + step * it) }
+  if first == () || first > hi { return () }
+  last = first + (hi - first) // period * period
+  # the cost is a straight line in z, so the best is at one end
+  min([dot(costs, start + step * z) for z in [first, last]])
+}
+
+fn scaled(w, k) = w[0..8] + [w[9] * k, w[10] * k]
+
+fn part1(input) = input |> lines |> map(ints) |> map(cheapest) |> filter { it != () } |> sum
+fn part2(input) = input |> lines |> map(ints) |> map { cheapest(scaled(it, 10 ** 13)) } |> filter { it != () } |> sum
+# ANCHOR_END: cheapest
+
+# ANCHOR: tests
+w = ints(lines(example)[0])
+test family(w) == ((9, 13, 0), (-2 / 5, -4 / 5, 1))
+test range(family(w)) == (0, 16)
+test given(5, w) == (7, 9, 5) && given(15, w) == (3, 1, 15)
+test lines(example) |> map(ints) |> map(naive) == [97, 94, 30, ()]
+test all(lines(example) |> map(ints)) { naive(it) == cheapest(it) }
+test all(lines(example) |> map(ints)) { naive(scaled(it, 4)) == cheapest(scaled(it, 4)) }
+test part1(example) == 221
+test part2(example) == 2282500000000000
+# ANCHOR_END: tests

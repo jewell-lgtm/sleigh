@@ -1,0 +1,87 @@
+# Chapter 19 answers
+
+# ANCHOR: ex1
+# ways to cross n stepping stones in hops of 1, 3 or 4
+var made = 0
+var asked = #[]
+fn hops(n) {
+  made += 1
+  asked += #[n]
+  if n < 0 { 0 } else if n == 0 { 1 } else { hops(n - 1) + hops(n - 3) + hops(n - 4) }
+}
+
+test hops(25) == 87841
+test made == 426388
+test len(asked) == 29                 # 25 down to -3
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# bottom-up: only the last four answers are ever needed, newest first
+fn hopsUp(n) = iterate((1, 0, 0, 0)) { a, b, c, d => (a + c + d, a, b, c) } |> nth(n) |> first
+
+test hopsUp(0) == 1
+test hopsUp(4) == 4                   # 1111, 13, 31, 4
+test hopsUp(25) == 87841
+test hopsUp(300) > 10 ** 60
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+hill = "9871
+6542
+7833
+1296"
+
+fn lower(g, p) = [q for q in neighbors4(p) within(g) if g[q] < g[p]]
+
+# fill the table lowest cell first, then walk it: from each cell step to the lower
+# neighbour with the longest run of its own
+fn longestRun(g) {
+  var best = [:]
+  lowestFirst = sortBy(keys(g)) { g[it] }
+  for p in lowestFirst {
+    best[p] = 1 + max([0] + [best[q] for q in lower(g, p)])
+  }
+  var at = maxBy(keys(g)) { best[it] }
+  var way = [at]
+  while best[at] > 1 {
+    at = maxBy(lower(g, at)) { best[it] }
+    push(way, at)
+  }
+  way
+}
+
+test longestRun(grid(hill)) |> map { grid(hill)[it] } |> join == "8765421"
+test longestRun(grid(hill))[0] == (2, 1)
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# fewest coins, by the greedy rule and in truth
+fn greedy(0, coins) = 0
+fn greedy(amount, coins) {
+  c = max([c for c in coins if c <= amount])
+  1 + greedy(amount - c, coins)
+}
+
+memo fn fewest(0, coins) = 0
+memo fn fewest(amount, coins) = 1 + min([fewest(amount - c, coins) for c in coins if c <= amount])
+
+test (1..) |> find { greedy(it, [1, 4, 6]) != fewest(it, [1, 4, 6]) } == 8      # 6+1+1 against 4+4
+test all(1..200) { greedy(it, [1, 5, 10, 50]) == fewest(it, [1, 5, 10, 50]) }
+# ANCHOR_END: ex4
+
+# ANCHOR: ex6
+flat = grid("12
+34")
+steep = grid("92
+14")
+
+var field = flat
+memo fn run(p) = 1 + max([0] + [run(q) for q in lower(field, p)])
+
+test "the cache outlives the grid it was computed for" {
+  before = run((0, 0))                # in flat, the 1 in the corner goes nowhere
+  field += steep                      # every cell replaced: now the corner is a 9
+  after = run((0, 0))                 # should be 2 (9 then 2), but the cache answers first
+  (before, after) == (1, 1)
+}
+# ANCHOR_END: ex6

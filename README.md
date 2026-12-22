@@ -241,6 +241,7 @@ bisect(lo, hi) { ok(it) }                    # smallest n where ok turns true
 | Numbers | `abs sign gcd lcm pow pow(b, e) mod(m) inverse(a) mod(m) crt sqrt digits primes isPrime factorize divisors num den floor ceil round`, bit ops `& \| ^ << >>` |
 | Vectors, grids | `manhattan grid dims locate findAll neighbors4 neighbors8 turnLeft turnRight showGrid` |
 | Search | `bfs bfsFrom path floodfill components dfs toposort dijkstra cheapestPath astar bisect`, `cycle(iterate(...))` |
+| Graphs | `graph digraph` from pairs; union-find: `disjoint unite group groupSize groups` |
 | Harness | `print trace stdin read env arg example` |
 
 A function you define with the name of a prelude function is the one your code calls. The prelude goes on using its own, so redefining `bfs` cannot break `floodfill`.

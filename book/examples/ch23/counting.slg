@@ -1,0 +1,46 @@
+# Counting modulo a prime: binomials from tables of factorials.
+
+p = 1_000_000_007
+
+# ANCHOR: exact
+fn chooseExact(n, k) = if k < 0 || k > n { 0 } else { product((n - k + 1)..n) // product(1..k) }
+test chooseExact(10, 3) == 120
+# ANCHOR_END: exact
+
+# ANCHOR: tables
+# fact[i] is i! mod p. inv[i] is its inverse. One inverse is computed, the rest follow from
+# 1 / (i - 1)! == i / i!
+fn tables(limit) {
+  fact = scan(1..limit) from(1) { acc, i => acc * i % p }
+  var inv = repeat(1, limit + 1)
+  inv[limit] = inverse(fact[limit]) mod(p)
+  for i in range(limit, 0, -1) {
+    inv[i - 1] = inv[i] * i % p
+  }
+  (fact, inv)
+}
+
+(fact, inv) = tables(5000)
+
+fn choose(n, k) = if k < 0 || k > n { 0 } else { fact[n] * inv[k] % p * inv[n - k] % p }
+# ANCHOR_END: tables
+
+# ANCHOR: tests
+test take(fact, 6) == [1, 1, 2, 6, 24, 120]
+test all(0..5000) { fact[it] * inv[it] % p == 1 }
+test choose(10, 3) == 120 && choose(5, 0) == 1 && choose(5, 9) == 0
+test choose(40, 20) == chooseExact(40, 20) % p
+test choose(5000, 2500) == chooseExact(5000, 2500) % p
+
+# routes through a 2000 by 2000 grid stepping right or down, modulo p
+test choose(4000, 2000) == 67_529_288
+# ANCHOR_END: tests
+
+# for timing:  echo 200000 | sleigh counting.slg -      (exact: echo "exact 200000")
+fn main(input) = match words(input) {
+  case ["exact", n] => chooseExact(int(n), int(n) // 2) % p
+  case [n] => {
+    (f, i) = tables(int(n))
+    f[int(n)] * i[int(n) // 2] % p * i[int(n) - int(n) // 2] % p
+  }
+}

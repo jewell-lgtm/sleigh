@@ -1,0 +1,56 @@
+# Discrete logarithm: how many times was it multiplied?
+
+# ANCHOR: slow
+# the smallest n with base ** n == target (mod m), by trying n = 0, 1, 2, ...
+fn dlogSlow(base, target, m) {
+  var x = 1 % m
+  for n in 0..<m {
+    if x == target { return n }
+    x = x * base % m
+  }
+  ()
+}
+test dlogSlow(3, 13, 17) == 4 && 3 ** 4 % 17 == 13
+# ANCHOR_END: slow
+
+# ANCHOR: bsgs
+# Baby-step giant-step, for base and m sharing no factor. Write n = i * s - j with s about
+# sqrt(m). Then base ** n == target says base ** (i * s) == target * base ** j.
+# Table the right side for every j below s, then walk the left side in strides of s.
+fn dlog(base, target, m) {
+  s = sqrt(m) + 1
+  var baby = [:]
+  var x = target % m
+  for j in 0..<s {
+    baby[x] = j                                  # a later j overwrites: the larger j, the smaller n
+    x = x * base % m
+  }
+  giant = pow(base, s) mod(m)
+  var y = giant
+  for i in 1..s {
+    if y in baby { return i * s - baby[y] }
+    y = y * giant % m
+  }
+  ()
+}
+# ANCHOR_END: bsgs
+
+# ANCHOR: tests
+test dlog(3, 13, 17) == 4
+test dlog(2, 1, 17) == 8                         # the smallest n above 0: 2 ** 8 == 1 (mod 17)
+test dlog(2, 3, 7) == ()                         # powers of 2 mod 7 are 1, 2, 4 only
+
+# against the slow way, for every target
+fn agree(m, base) = all(2..<m) { t => dlog(base, t, m) == dlogSlow(base, t, m) }
+test agree(101, 2) && agree(103, 5) && agree(97, 10)
+
+# a ten-digit prime: about 100,000 baby steps instead of billions of multiplications
+p = 1_000_000_007
+test pow(5, dlog(5, 123_456_789, p)) mod(p) == 123_456_789
+test dlog(5, pow(5, 777_777_777) mod(p), p) == 777_777_777
+# ANCHOR_END: tests
+
+fn main(input) = match words(input) {
+  case ["slow", n] => dlogSlow(5, pow(5, int(n)) mod(p), p)
+  case [m] => dlog(5, 123_456_789, find(int(m)..) { isPrime(it) })
+}

@@ -1,0 +1,52 @@
+# counting and measuring routes in a graph with no cycles
+
+# ANCHOR: graph
+belts = [
+  "intake": ["saw", "lathe"],
+  "saw": ["lathe", "sander"],
+  "lathe": ["sander", "paint"],
+  "sander": ["paint", "packing"],
+  "paint": ["packing"],
+  "packing": [],
+]
+# ANCHOR_END: graph
+
+# ANCHOR: memo
+memo fn ways(from, to) = if from == to { 1 } else { sum([ways(next, to) for next in belts[from]]) }
+
+test ways("intake", "packing") == 8
+# ANCHOR_END: memo
+
+# ANCHOR: order
+fn waysInOrder(g, start, goal) {
+  order = reverse(toposort(keys(g)) { g[it] })
+  var count = [n: 0 for n in order]
+  count[start] = 1
+  for n in order {
+    for next in g[n] { count[next] += count[n] }
+  }
+  count[goal]
+}
+
+test reverse(toposort(keys(belts)) { belts[it] }) == ["intake", "saw", "lathe", "sander", "paint", "packing"]
+test waysInOrder(belts, "intake", "packing") == 8
+# ANCHOR_END: order
+
+# ANCHOR: via
+fn through(stops) = windows(stops, 2) |> map { leg => ways(leg[0], leg[1]) } |> product
+
+test through(["intake", "lathe", "packing"]) == 6
+test through(["intake", "saw", "paint", "packing"]) == 3
+test through(["intake", "paint", "saw", "packing"]) == 0
+# ANCHOR_END: via
+
+# ANCHOR: longest
+memo fn longest(from, to) {
+  if from == to { return 0 }
+  onward = [longest(next, to) for next in belts[from]] |> filter { it != () }
+  if len(onward) == 0 { () } else { 1 + max(onward) }
+}
+
+test longest("intake", "packing") == 5
+test longest("paint", "saw") == ()
+# ANCHOR_END: longest

@@ -1,0 +1,53 @@
+# Puzzle: the fence painters
+
+example = "3-9
+14-20
+7-12
+30-30"
+
+# ANCHOR: parse
+# each painter paints planks a to b, both included
+fn parse(text) = lines(text) |> map(match { case "{a:int}-{b:int}" => (a, b) })
+
+test parse(example) == [(3, 9), (14, 20), (7, 12), (30, 30)]
+# ANCHOR_END: parse
+
+# ANCHOR: naive
+# every painted plank, in a set
+fn naive(jobs) = len(fold(jobs) from(#[]) { painted, (a, b) => painted + set(a..b) })
+
+test naive(parse(example)) == 18          # 3..12, 14..20 and 30
+# ANCHOR_END: naive
+
+# ANCHOR: fast
+# sort by start; walk along keeping the end of the paint so far, and count only what is new
+fn fast(jobs) {
+  var reach = -1                          # the last plank painted so far
+  var total = 0
+  for (a, b) in sort(jobs) {
+    if b > reach {
+      total += b - max(a, reach + 1) + 1
+      reach = b
+    }
+  }
+  total
+}
+
+test fast(parse(example)) == 18
+test fast([(5, 5), (5, 5)]) == 1
+test fast([(1, 10), (3, 4)]) == 10
+# ANCHOR_END: fast
+
+# ANCHOR: check
+# made-up jobs: n painters on a fence about `scale` planks long
+fn jobs(n, scale) = iterate(7) { (it * 48271 + 11) % 2147483647 } |> take(2 * n) |> chunks(2)
+  |> map { a, b => (a % scale, a % scale + b % (scale // 4)) }
+
+test all([10, 100, 1000]) { scale => fast(jobs(30, scale)) == naive(jobs(30, scale)) }
+test fast(jobs(50, 1e9)) == 1205925593
+# ANCHOR_END: check
+
+fn main(input) {
+  [how, scale] = words(input)
+  if how == "naive" { naive(jobs(50, int(scale))) } else { fast(jobs(50, int(scale))) }
+}

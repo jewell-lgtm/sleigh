@@ -1,0 +1,34 @@
+# the one test: does order matter, and does twice do twice as much?
+
+# ANCHOR: test
+# actions are functions from a state (a tuple of totals) to the next state.
+# Gives () if they behave linearly on every sample state, else the first evidence against.
+fn nonLinear(actions, samples) {
+  for s in samples {
+    for (i, f) in enumerate(actions) {
+      if f(f(s)) - f(s) != f(s) - s { return ("twice is not twice", i, s) }
+      for (j, g) in enumerate(actions) {
+        if f(g(s)) != g(f(s)) { return ("order matters", i, j, s) }
+      }
+    }
+  }
+  ()
+}
+# ANCHOR_END: test
+
+# ANCHOR: use
+samples = [(0, 0), (1, 0), (3, 4), (10, 2), (50, 50)]
+
+# two levers that each add a fixed amount to two dials
+levers = [{ it + (4, 3) }, { it + (1, 5) }]
+test nonLinear(levers, samples) == ()
+
+# the same, but the dials stop at 9
+fn capped((a, b)) = (min([a, 9]), min([b, 9]))
+stops = [{ capped(it + (4, 3)) }, { capped(it + (1, 5)) }]
+test nonLinear(stops, samples) == ("twice is not twice", 1, (0, 0))
+
+# one lever adds, one doubles
+mixed = [{ it + (4, 3) }, { it * 2 }]
+test nonLinear(mixed, samples) == ("order matters", 0, 1, (0, 0))
+# ANCHOR_END: use

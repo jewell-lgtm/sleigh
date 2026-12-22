@@ -1,0 +1,101 @@
+# Puzzle: the cloakroom carousel. Follow one coat instead of moving them all.
+
+# ANCHOR: parse
+# every instruction is a map x -> a * x + b (mod n), kept as the pair (a, b)
+fn parse(text) = text |> lines |> map(match {
+  case "turn {k:int}" => (1, k)                  # x -> x + k
+  case "mirror {h:int}" => (-1, 2 * h)           # x -> 2h - x
+  case "stretch {k:int}" => (k, 0)               # x -> k * x
+})
+# ANCHOR_END: parse
+
+# ANCHOR: slow
+# the honest way: hooks[i] is the coat on hook i, and every coat really moves
+fn rehang(hooks, (a, b)) {
+  n = len(hooks)
+  var next = repeat(0, n)
+  for x in 0..<n {
+    next[(a * x + b) % n] = hooks[x]
+  }
+  next
+}
+
+fn evening(steps, n) = fold(steps) from(list(0..<n)) { hooks, step => rehang(hooks, step) }
+# ANCHOR_END: slow
+
+# ANCHOR: follow
+# where one coat goes
+fn apply((a, b), x, n) = (a * x + b) % n
+
+fn follow(steps, x, n) = fold(steps) from(x) { pos, step => apply(step, pos, n) }
+# ANCHOR_END: follow
+
+# ANCHOR: compose
+# do f, then g:  g(f(x)) = c * (a * x + b) + d = (a * c) * x + (b * c + d)
+fn then((a, b), (c, d), n) = (a * c % n, (b * c + d) % n)
+
+# a whole evening as one map
+fn collapse(steps, n) = fold(steps) from((1, 0)) { f, g => then(f, g, n) }
+# ANCHOR_END: compose
+
+# ANCHOR: power
+# f applied k times, by squaring the MAP: f^k is (f^(k // 2))^2, times f once more if k is odd
+fn times(f, 0, n) = (1, 0)
+fn times(f, k, n) {
+  half = times(f, k // 2, n)
+  twice = then(half, half, n)
+  if k % 2 == 0 { twice } else { then(twice, f, n) }
+}
+# ANCHOR_END: power
+
+# ANCHOR: undo
+# y = a * x + b  means  x = (y - b) / a: the map that runs the evening backwards
+fn undo((a, b), n) {
+  back = inverse(a) mod(n)
+  (back, -b * back % n)
+}
+# ANCHOR_END: undo
+
+# ANCHOR: parts
+fn part1(text, n, coat) = follow(parse(text), coat, n)
+
+fn part2(text, n, nights, hook) {
+  night = collapse(parse(text), n)
+  season = times(night, nights, n)
+  apply(undo(season, n), hook, n)
+}
+
+fn main(input) = (part1(input, 10_007, 2026), part2(input, 100_000_000_000_031, 10 ** 15, 2026))
+# ANCHOR_END: parts
+
+# ANCHOR: tests
+example = "turn 3
+stretch 7
+mirror 4
+turn -2
+stretch 5
+mirror 0"
+
+steps = parse(example)
+
+# eleven hooks, small enough to print
+test evening(steps, 11) == [1, 7, 2, 8, 3, 9, 4, 10, 5, 0, 6]
+test collapse(steps, 11) == (2, 9)               # the whole evening is x -> 2x + 9
+test follow(steps, 3, 11) == 4                   # coat 3 ends on hook 4...
+test evening(steps, 11)[4] == 3                  # ...so hook 4 holds coat 3
+test evening(steps, 11)[3] == 8                  # hook 3 holds coat 8: the other question
+test apply(undo((2, 9), 11), 3, 11) == 8         # which the backwards map answers
+
+# the three ways agree for every coat
+test all(0..<11) { coat => evening(steps, 11)[follow(steps, coat, 11)] == coat }
+test all(0..<11) { coat => apply(collapse(steps, 11), coat, 11) == follow(steps, coat, 11) }
+
+# many nights: squaring against doing it night by night
+night = collapse(steps, 10_007)
+test times(night, 500, 10_007) == fold(1..500) from((1, 0)) { f, _ => then(f, night, 10_007) }
+test apply(undo(night, 10_007), apply(night, 2026, 10_007), 10_007) == 2026
+
+test part1(example, 10_007, 2026) == 936
+test part2(example, 10_007, 1, follow(steps, 2026, 10_007)) == 2026
+test part2(example, 100_000_000_000_031, 10 ** 15, 2026) == 43_799_293_280_828
+# ANCHOR_END: tests

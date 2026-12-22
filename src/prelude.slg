@@ -227,3 +227,31 @@ fn crt(pairs) {
   }
   (r, m)
 }
+
+# dot product of two vectors (tuples or lists of the same length)
+fn dot(a, b) = zip(a, b) |> map { x, y => x * y } |> sum
+
+# ---------- graphs from pairs, and groups that merge ----------
+
+# graph(pairs): adjacency map of sets from (a, b) links, both ways. digraph: a -> b only.
+fn graph(pairs) {
+  var g = [:]
+  for (a, b) in pairs {
+    g[a] = get(g, a) or(#[]) + #[b]
+    g[b] = get(g, b) or(#[]) + #[a]
+  }
+  g
+}
+fn digraph(pairs) {
+  var g = [:]
+  for (a, b) in pairs {
+    g[a] = get(g, a) or(#[]) + #[b]
+    if b !in g { g[b] = #[] }
+  }
+  g
+}
+
+# Disjoint sets (union-find). var d = disjoint(nodes); unite(d, a, b) joins two groups and says
+# whether they were apart; group(d, x) names x's group; groups(d) lists them.
+fn disjoint(nodes) = [n: (n, 1) for n in nodes]
+fn groups(d) = keys(d) |> groupBy { group(d, it) } |> values |> map(set)

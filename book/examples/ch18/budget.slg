@@ -1,0 +1,14 @@
+# how many steps is that?
+
+# ANCHOR: budget
+fn factorial(n) = product(1..n)
+
+test factorial(10) == 3_628_800                  # every order of 10 things: a few seconds
+test factorial(13) > 6e9                          # of 13: hours
+test 2 ** 20 == 1_048_576                         # every subset of 20 things: a second
+test 2 ** 40 > 1e12                               # of 40: never, unless you split it in half
+test 1000 ** 2 == 1e6                             # all pairs of a thousand: a second
+test 1e5 ** 2 == 1e10                             # all pairs of a hundred thousand: hours
+test 1e5 * 17 < 2e6                               # n log n at a hundred thousand: a couple of seconds
+test sqrt(1e9) == 31622                           # up to the square root of a billion: instant
+# ANCHOR_END: budget

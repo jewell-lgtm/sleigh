@@ -1,0 +1,162 @@
+# Chapter 22: answers to the exercises
+
+fn unionFind(nodes) {
+  var parent = [n: n for n in nodes]
+  find = { x =>
+    if parent[x] == x { x } else {
+      root = find(parent[x])
+      parent[x] = root
+      root
+    }
+  }
+  union = { a, b =>
+    ra = find(a)
+    rb = find(b)
+    if ra != rb { parent[ra] = rb }
+    ra != rb
+  }
+  (find, union)
+}
+
+routes = [
+  ("skerry", "holm", 7), ("ness", "voe", 3), ("holm", "ness", 9), ("skerry", "ness", 4),
+  ("stack", "geo", 2), ("voe", "holm", 6), ("wick", "stack", 5), ("geo", "wick", 8),
+  ("voe", "stack", 10), ("skerry", "wick", 12),
+]
+
+fn islands(routes) = unique(flatMap(routes) { a, b, cost => [a, b] })
+
+# ANCHOR: ex1
+fn extraCost(routes, built) {
+  (find, union) = unionFind(islands(routes))
+  for (a, b) in built { union(a, b) }
+  var total = 0
+  cheapestFirst = sortBy(routes) { it[2] }
+  for (a, b, cost) in cheapestFirst {
+    if union(a, b) { total += cost }
+  }
+  total
+}
+
+test extraCost(routes, []) == 30
+test extraCost(routes, [("voe", "stack"), ("holm", "skerry")]) == 14
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn largestAfterEach(routes) {
+  (find, union) = unionFind(islands(routes))
+  var size = [n: 1 for n in islands(routes)]
+  var largest = 1
+  var out = []
+  for (a, b, cost) in routes {
+    ra = find(a)
+    rb = find(b)
+    if union(a, b) {
+      merged = size[ra] + size[rb]
+      size[find(a)] = merged
+      largest = max(largest, merged)
+    }
+    out += [largest]
+  }
+  out
+}
+
+test largestAfterEach(routes) == [2, 2, 4, 4, 4, 4, 4, 4, 7, 7]
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+owes = ["ash": ["birch"], "birch": ["cedar", "elm"], "cedar": ["ash"], "elm": ["fir"], "fir": [], "gorse": ["fir"]]
+
+fn reachPairs(g) = sum([len(floodfill(n) { g[it] }) - 1 for n in keys(g)])
+
+test reachPairs(owes) == 14
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+fn oneWay(d) {
+  n = len(d)
+  full = (1 << n) - 1
+  var best = [(1, 0): 0]
+  for seen in 1..full {
+    for at in 0..<n {
+      if (seen, at) in best {
+        soFar = best[(seen, at)]
+        for next in 0..<n {
+          if (seen & (1 << next)) == 0 {
+            key = (seen | (1 << next), next)
+            if key !in best || soFar + d[at][next] < best[key] {
+              best[key] = soFar + d[at][next]
+            }
+          }
+        }
+      }
+    }
+  }
+  min([best[(full, at)] for at in 1..<n])
+}
+
+lamps = [
+  [0, 12, 4, 12, 6, 16],
+  [12, 0, 8, 4, 18, 4],
+  [4, 8, 0, 8, 10, 12],
+  [12, 4, 8, 0, 18, 4],
+  [6, 18, 10, 18, 0, 22],
+  [16, 4, 12, 4, 22, 0],
+]
+
+test oneWay(lamps) == 32
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn biggest(g, chosen, maybe, ruledOut) {
+  if len(maybe) == 0 {
+    return if len(ruledOut) == 0 { chosen } else { #[] }
+  }
+  var best = #[]
+  var open = maybe
+  var shut = ruledOut
+  for v in maybe {
+    found = biggest(g, chosen + #[v], open & g[v], shut & g[v])
+    if len(found) > len(best) { best = found }
+    open -= #[v]
+    shut += #[v]
+  }
+  best
+}
+
+fn cliqueWith(g, who) = biggest(g, #[who], g[who], #[])
+
+rung = [
+  "ada": #["bea", "cy", "dot"], "bea": #["ada", "cy", "dot"], "cy": #["ada", "bea", "dot", "eli"],
+  "dot": #["ada", "bea", "cy", "eli"], "eli": #["cy", "dot", "fay", "gus"], "fay": #["eli", "gus"],
+  "gus": #["eli", "fay", "hal"], "hal": #["gus"],
+]
+
+test cliqueWith(rung, "eli") == #["cy", "dot", "eli"]
+test cliqueWith(rung, "hal") == #["gus", "hal"]
+test cliqueWith(rung, "cy") == #["ada", "bea", "cy", "dot"]
+# ANCHOR_END: ex5
+
+# ANCHOR: ex6
+jobs = [
+  "frame": (4, []),
+  "runners": (3, ["frame"]),
+  "seat": (2, ["frame"]),
+  "paint": (5, ["runners", "seat"]),
+  "bells": (1, ["seat"]),
+  "polish": (2, ["paint", "bells"]),
+]
+
+fn finishTimes(jobs) {
+  var done = [:]
+  order = toposort(keys(jobs)) { jobs[it][1] }
+  for job in order {
+    (days, needs) = jobs[job]
+    done[job] = days + max([0] + [done[n] for n in needs])
+  }
+  done
+}
+
+test finishTimes(jobs)["polish"] == 14
+test max(values(finishTimes(jobs))) == 14
+# ANCHOR_END: ex6

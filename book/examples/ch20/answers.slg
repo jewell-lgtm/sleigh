@@ -1,0 +1,78 @@
+# Chapter 20 answers
+
+fn noise(n) = iterate(7) { (it * 48271 + 11) % 2147483647 } |> take(n) |> map { it % 1000 }
+
+# ANCHOR: ex1
+# the sum of |a - b| over every pair
+fn gapsNaive(xs) = sum([abs(a - b) for (a, b) in pairs(xs)])
+
+# sorted, the item at index i is the larger one in exactly i pairs, and the smaller in the rest
+fn gaps(xs) = sum([x * i - x * (len(xs) - 1 - i) for (i, x) in enumerate(sort(xs))])
+
+test gapsNaive([1, 4, 9]) == 3 + 8 + 5
+test gaps([1, 4, 9]) == 16
+test gaps(noise(300)) == gapsNaive(noise(300))
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# a marker starts on post 0 of a ring and moves `hop` posts a step: how often does it land on post 0?
+fn landsNaive(ring, hop, steps) = count(1..steps) { (it * hop) % ring == 0 }
+
+# it is back at 0 every ring / gcd steps, and never in between
+fn lands(ring, hop, steps) = steps // (ring // gcd(ring, hop))
+
+test landsNaive(360, 17, 1000) == 2
+test all([(360, 17), (360, 48), (12, 8), (7, 7)]) { ring, hop => lands(ring, hop, 5000) == landsNaive(ring, hop, 5000) }
+test lands(360, 48, 1e18) == 66666666666666666
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# a token of value v becomes one of value 2v mod 7, and an odd token also throws off a new 1
+fn split(v) = if v % 2 == 1 { [(v * 2) % 7, 1] } else { [(v * 2) % 7] }
+
+fn tokensNaive(start, rounds) = iterate(start) { flatMap(it, split) } |> nth(rounds) |> len
+
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with(_ + _) }
+
+fn tokens(start, rounds) =
+  iterate(counts(start)) { pop => tally([(next, n) for (v, n) in pop for next in split(v)]) }
+  |> nth(rounds) |> values |> sum
+
+test tokensNaive([3, 4], 2) == 5              # 3 4 -> 6 1 1 -> 5 2 1 2 1
+test all(0..15) { tokens([3, 4], it) == tokensNaive([3, 4], it) }
+test tokens([3, 4], 200) > 10 ** 30
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# strings of n letters from a, b, c in which "ab" never appears and no letter is doubled
+fn okNaive(n) = count(words3(n)) { s => all(windows(s, 2)) { it != "ab" && it[0] != it[1] } }
+fn words3(0) = [""]
+fn words3(n) = [w + c for w in words3(n - 1) for c in ["a", "b", "c"]]
+
+# all that matters about a string so far is its last letter
+fn ok(n) {
+  step = { ends => tally([(c, k) for (last, k) in ends for c in "abc" if c != last && (last, c) != ('a', 'b')]) }
+  iterate(['a': 1, 'b': 1, 'c': 1], step) |> nth(n - 1) |> values |> sum
+}
+
+test okNaive(3) == 8
+test all(1..9) { ok(it) == okNaive(it) }
+test ok(100) > 10 ** 20
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+# bells are (period, first ring). the first minute at which all of them ring
+fn chimeNaive(bells) = (0..) |> find { t => all(bells) { p, at => t >= at && (t - at) % p == 0 } }
+
+# each bell says: t leaves remainder (at mod p) when divided by p. crt gives the least such t,
+# which is early enough only if it is not before a bell's first ring: then step on by whole periods
+fn chime(bells) {
+  (t, period) = crt([(at % p, p) for (p, at) in bells])
+  latest = max([at for (p, at) in bells])
+  if t >= latest { t } else { t + period * (((latest - t) + period - 1) // period) }
+}
+
+test chimeNaive([(3, 1), (5, 2), (7, 0)]) == 7
+test all([[(3, 1), (5, 2), (7, 0)], [(4, 9), (9, 2), (5, 3)], [(2, 30), (3, 1)]]) { chime(it) == chimeNaive(it) }
+test chime([(100003, 5), (100019, 77), (100043, 4000)]) == 411765570396539
+# ANCHOR_END: ex5

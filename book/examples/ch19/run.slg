@@ -1,0 +1,79 @@
+# Puzzle: the longest run
+
+# ANCHOR: hill
+hill = "9871
+6542
+7833
+1296"
+
+g = grid(hill)
+
+# the cells a sledge can slide to from p: next door and strictly lower
+fn lower(g, p) = [q for q in neighbors4(p) within(g) if g[q] < g[p]]
+
+test lower(g, (1, 1)) == [(1, 2)]
+test lower(g, (2, 1)) == [(1, 1), (2, 2), (3, 1), (2, 0)]
+# ANCHOR_END: hill
+
+# ANCHOR: memo
+# cells in the longest run starting at p. the grid rides along as an argument
+memo fn run(g, p) = 1 + max([0] + [run(g, q) for q in lower(g, p)])
+
+fn longestMemo(g) = max([run(g, p) for p in keys(g)])
+
+test run(g, (0, 0)) == 6                  # 9 6 5 4 2 1
+test run(g, (2, 1)) == 7                  # 8 7 6 5 4 2 1
+test longestMemo(g) == 7
+# ANCHOR_END: memo
+
+# ANCHOR: closure
+# the same recursion, with the grid seen by a block and only the position as the key
+fn longestMap(g) {
+  var known = [:]
+  go = { p =>
+    if p in known { known[p] } else {
+      n = 1 + max([0] + [go(q) for q in lower(g, p)])
+      known[p] = n
+      n
+    }
+  }
+  max([go(p) for p in keys(g)])
+}
+
+test longestMap(g) == 7
+# ANCHOR_END: closure
+
+# ANCHOR: sorted
+# bottom-up: a run only ever goes to lower cells, so fill in the lowest cells first
+fn longestSorted(g) {
+  var best = [:]
+  lowestFirst = sortBy(keys(g)) { g[it] }
+  for p in lowestFirst {
+    best[p] = 1 + max([0] + [best[q] for q in lower(g, p)])
+  }
+  max(values(best))
+}
+
+test longestSorted(g) == 7
+# ANCHOR_END: sorted
+
+# ANCHOR: big
+# a made-up hillside of any size, for timing and for checking the versions against each other
+fn slope(n) = [(r, c): chr(48 + (r * 7 + c * 13 + r * c) % 10) for r in 0..<n for c in 0..<n]
+
+test longestMemo(slope(12)) == longestMap(slope(12))
+test longestSorted(slope(12)) == longestMap(slope(12))
+test longestSorted(slope(40)) == longestMap(slope(40))
+# ANCHOR_END: big
+
+# ANCHOR: main
+fn main(input) {
+  [how, size] = words(input)
+  g = slope(int(size))
+  match how {
+    case "memo"   => longestMemo(g)
+    case "map"    => longestMap(g)
+    case "sorted" => longestSorted(g)
+  }
+}
+# ANCHOR_END: main
