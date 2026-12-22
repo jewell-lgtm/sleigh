@@ -1,0 +1,37 @@
+# search, written in Sleigh in the prelude
+
+graph = ["a": ["b", "c"], "b": ["d"], "c": ["d"], "d": ["e"], "e": [], "x": ["y"], "y": ["x"]]
+
+test bfs("a") { graph[it] } == ["a": 0, "b": 1, "c": 1, "d": 2, "e": 3]
+test bfs("a") to("e") { graph[it] } == 3
+test bfs("a") to("x") { graph[it] } == ()                  # unreachable
+test bfs("a") to { it > "c" } { graph[it] } == 2           # a goal can be a predicate
+test bfsFrom(["a", "x"]) { graph[it] }["y"] == 1
+test path("a") to("e") { graph[it] } == ["a", "b", "d", "e"]
+test floodfill("x") { graph[it] } == #["x", "y"]
+test dfs("a") { graph[it] } == ["a", "b", "d", "e", "c"]
+
+both = [k: [] for (k, v) in graph] + ["a": ["b"], "b": ["a"], "x": ["y"], "y": ["x"]]
+test components(keys(both)) { both[it] } == [#["a", "b"], #["c"], #["d"], #["e"], #["x", "y"]]
+
+needs = ["cake": ["batter", "oven"], "batter": ["eggs", "flour"], "oven": [], "eggs": [], "flour": []]
+test toposort(["cake"]) { needs[it] } == ["eggs", "flour", "batter", "oven", "cake"]
+
+roads = ["a": [("b", 7), ("c", 2)], "b": [("d", 1)], "c": [("b", 3), ("d", 8)], "d": []]
+test dijkstra("a") { roads[it] } == ["a": 0, "b": 5, "c": 2, "d": 6]
+test dijkstra("a") to("d") { roads[it] } == 6
+test dijkstra("d") to("a") { roads[it] } == ()
+test cheapestPath("a") to("d") { roads[it] } == (6, ["a", "c", "b", "d"])
+
+# A* over an open 30x30 field, guided by manhattan distance
+fn steps(p) = [(q, 1) for q in neighbors4(p) if q[0] in 0..<30 && q[1] in 0..<30]
+test astar((0, 0)) to((29, 29)) by(manhattan(_, (29, 29))) { steps(it) } == 58
+
+test bisect(0, 1000) { it * it >= 500 } == 23
+
+# search states can be any value; a global var counted from inside a block
+var visited = 0
+fn countdown(n) = bfs(n) to(0) { visited += 1
+                                 [it - 1, it // 2] }
+test countdown(100) == 7
+test visited > 0
