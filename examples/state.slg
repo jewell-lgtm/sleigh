@@ -97,3 +97,19 @@ test "set as queue" {
 
 # map minus a set of keys
 test ["a": 1, "b": 2] - #["a"] == ["b": 2]
+
+# `return` in a block leaves the fn the block was written in, whoever calls the block
+fn each(xs, visit) {
+  for x in xs { visit(x) }
+  "done"
+}
+fn firstBig(xs) {
+  r = each(xs) { if it > 2 { return it } }
+  ("none", r)
+}
+test firstBig([1, 5, 9]) == 5 && firstBig([1, 2]) == ("none", "done")
+fn reach(goal) {
+  bfs(0) { if it == goal { return "found" } else { [it + 1] |> filter { it <= 5 } } }
+  "missing"
+}
+test reach(3) == "found" && reach(9) == "missing"

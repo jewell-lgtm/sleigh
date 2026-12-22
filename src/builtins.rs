@@ -220,6 +220,7 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                 Value::Set(s) => s.len(),
                 Value::Heap(h) => h.len(),
                 Value::Range(lo, Some(hi)) => return Ok(Value::Int((hi - lo).max(BigInt::zero()))),
+                Value::List(xs) | Value::Tuple(xs) => xs.len(),
                 v => it.iter(v)?.len(),
             } as i64)
         }
@@ -335,6 +336,11 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                     Value::list(xs)
                 }
             }
+        }
+        "first" | "last" if matches!(a.first(), Some(Value::List(_) | Value::Tuple(_))) => {
+            let (Value::List(xs) | Value::Tuple(xs)) = &a[0] else { unreachable!() };
+            let x = if name == "first" { xs.first() } else { xs.last() };
+            x.cloned().ok_or_else(|| format!("{} of empty collection", name))?
         }
         "first" => it.iter(&a[0])?.into_iter().next().ok_or("first of empty collection")?,
         "last" => it.iter(&a[0])?.into_iter().last().ok_or("last of empty collection")?,

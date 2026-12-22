@@ -28,6 +28,11 @@ pub struct Interp {
     ret: RefCell<Option<Value>>,
     /// how many fn calls are in progress, to stop runaway recursion with an error instead of a crash
     depth: std::cell::Cell<usize>,
+    /// The fn call whose code is running (a block runs as part of the call it was written in),
+    /// the last id handed out, and the call a pending `return` is heading for.
+    frame: std::cell::Cell<u64>,
+    frames: std::cell::Cell<u64>,
+    ret_to: std::cell::Cell<u64>,
 }
 
 /// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
@@ -71,6 +76,9 @@ impl Interp {
             tests: Vec::new(),
             ret: RefCell::new(None),
             depth: std::cell::Cell::new(0),
+            frame: std::cell::Cell::new(0),
+            frames: std::cell::Cell::new(0),
+            ret_to: std::cell::Cell::new(0),
         }
     }
 
@@ -218,6 +226,7 @@ impl Interp {
                     None => Value::Unit,
                 };
                 *self.ret.borrow_mut() = Some(v);
+                self.ret_to.set(self.frame.get());
                 Err(RETURN.into())
             }
             Stmt::Expr(e) => self.eval(e, env),
@@ -330,7 +339,7 @@ impl Interp {
                 };
                 Value::Range(lo, hi)
             }
-            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone() })),
+            Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone(), home: self.frame.get() })),
             Expr::Call { name, args, line }
                 if crate::builtins::MUTATORS.contains(&name.as_str())
                     && !self.fns.contains_key(name)
@@ -588,9 +597,15 @@ impl Interp {
                 ));
             }
             self.depth.set(self.depth.get() + 1);
+            self.frames.set(self.frames.get() + 1);
+            let me = self.frames.get();
+            let outer = self.frame.replace(me);
             let result = self.eval(&c.body, &scope);
+            self.frame.set(outer);
             self.depth.set(self.depth.get() - 1);
             let r = match result {
+                // a `return` written in a block belongs to the fn the block was written in
+                Err(e) if e == RETURN && self.ret_to.get() != me => return Err(e),
                 Err(e) if e == RETURN => self.ret.borrow_mut().take().unwrap_or(Value::Unit),
                 Err(e) if e == BREAK || e == CONTINUE => return Err("break/continue outside a loop".into()),
                 r => r?,
@@ -641,7 +656,9 @@ impl Interp {
                     return Err(format!("recursion went {} calls deep in a block", MAX_DEPTH));
                 }
                 self.depth.set(self.depth.get() + 1);
+                let outer = self.frame.replace(c.home);
                 let r = self.eval(&c.lambda.body, &scope);
+                self.frame.set(outer);
                 self.depth.set(self.depth.get() - 1);
                 r
             }

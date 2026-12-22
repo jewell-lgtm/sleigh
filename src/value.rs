@@ -31,6 +31,8 @@ pub enum Value {
 pub struct Closure {
     pub lambda: Rc<Lambda>,
     pub env: Env,
+    /// the fn call the block was written in: where a `return` inside it goes
+    pub home: u64,
 }
 
 #[derive(Clone)]
