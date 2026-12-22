@@ -156,6 +156,7 @@ These need a `var`, and change it in place.
 
 | Function | Result |
 |---|---|
+| `dot(a, b)` **(prelude)** | sum of the products, component by component |
 | `abs(n)`, `sign(n)` | magnitude; -1, 0 or 1. On a tuple, of each component |
 | `gcd(a, b)`, `lcm(a, b)` | |
 | `pow(b, e)`, `b ** e` | exact power, `e` a non-negative int |

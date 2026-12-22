@@ -56,3 +56,15 @@ test "appending the long way" {
   for i in 0..<50000 { xs = xs + [i] }
   len(xs) == 50000
 }
+
+# a big value riding along as a memo argument costs nothing while it is the same value
+memo fn routes(g, goal, p) =
+  if p == goal { 1 }
+  else if p !in g { 0 }
+  else { routes(g, goal, p + (0, 1)) + routes(g, goal, p + (1, 0)) }
+test "a grid as a memo argument" {
+  g = [(r, c): '.' for r in 0..<40 for c in 0..<40]
+  routes(g, (39, 39), (0, 0)) % 1000 == 600
+}
+
+test dot((1, 2, 3), (4, 5, 6)) == 32

@@ -227,3 +227,6 @@ fn crt(pairs) {
   }
   (r, m)
 }
+
+# dot product of two vectors (tuples or lists of the same length)
+fn dot(a, b) = zip(a, b) |> map { x, y => x * y } |> sum

@@ -13,7 +13,7 @@
           "num den floor ceil round get counts windows chunks transpose combinations permutations minBy maxBy " +
           "groupBy sign pow sqrt digits startsWith endsWith indexOf unique takeWhile dropWhile slice repeat " +
           "upper lower isDigit isAlpha isUpper isLower ord chr manhattan heap push pop shift matches md5 merge " +
-          "cycle inverse primes isPrime factorize divisors scan flatMap put tuple fail pairs sumBy grid dims neighbors4 " +
+          "cycle inverse primes isPrime factorize divisors scan flatMap put tuple fail dot pairs sumBy grid dims neighbors4 " +
           "neighbors8 findAll locate showGrid turnLeft turnRight bfs bfsFrom path floodfill components dfs " +
           "toposort dijkstra cheapestPath astar bisect crt",
       },

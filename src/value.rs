@@ -203,6 +203,10 @@ impl Ord for Value {
             (Frac(a, b), Frac(c, d)) => (a * d).cmp(&(c * b)),
             (Char(a), Char(b)) => a.cmp(b),
             (Str(a), Str(b)) => a.cmp(b),
+            // the very same collection needs no walk: this is what keeps a grid cheap as a memo key
+            (Tuple(a), Tuple(b)) | (List(a), List(b)) if Rc::ptr_eq(a, b) => Ordering::Equal,
+            (Set(a), Set(b)) if Rc::ptr_eq(a, b) => Ordering::Equal,
+            (Map(a), Map(b)) if Rc::ptr_eq(a, b) => Ordering::Equal,
             (Tuple(a), Tuple(b)) | (List(a), List(b)) => a.cmp(b),
             (Set(a), Set(b)) => a.cmp(b),
             (Map(a), Map(b)) => a.cmp(b),
