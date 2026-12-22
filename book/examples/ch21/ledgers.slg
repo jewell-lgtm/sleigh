@@ -1,0 +1,49 @@
+# puzzle: The Three Ledgers
+
+m = 1_000_000_007
+
+# ANCHOR: naive
+# one night: every new total is a fixed mix of the old ones
+fn night((red, blue, green)) = ((blue + green) % m, (red + 2 * green) % m, (red + blue) % m)
+
+fn naive(start, nights) {
+  var books = start
+  for _ in 1..nights { books = night(books) }
+  sum(books) % m
+}
+# ANCHOR_END: naive
+
+# ANCHOR: matrix
+# the same night as a table: row i says how much of each old total goes into new total i
+step = [[0, 1, 1],
+        [1, 0, 2],
+        [1, 1, 0]]
+
+fn mul(a, b) = [[sum([a[i][k] * b[k][j] for k in 0..<len(b)]) % m for j in 0..<len(b[0])] for i in 0..<len(a)]
+
+# a to the power n by repeated squaring: square for every bit of n, multiply in for every 1 bit
+fn power(a, n) {
+  var result = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  var square = a
+  var left = n
+  while left > 0 {
+    if left % 2 == 1 { result = mul(result, square) }
+    square = mul(square, square)
+    left = left // 2
+  }
+  result
+}
+
+fn fast(start, nights) {
+  t = power(step, nights)
+  sum([sum([t[i][j] * start[j] for j in 0..2]) for i in 0..2]) % m
+}
+# ANCHOR_END: matrix
+
+# ANCHOR: tests
+start = (3, 1, 4)
+test night(start) == (5, 11, 4)
+test naive(start, 10) == 35372
+test all(0..60) { naive(start, it) == fast(start, it) }
+test fast(start, 10 ** 15) == 475322391
+# ANCHOR_END: tests

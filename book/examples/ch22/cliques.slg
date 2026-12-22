@@ -1,0 +1,51 @@
+# groups in which everyone is linked to everyone
+
+# ANCHOR: graph
+pairs = "ada-bea ada-cy ada-dot bea-cy bea-dot cy-dot cy-eli dot-eli eli-fay eli-gus fay-gus gus-hal"
+
+fn graph(text) {
+  var g = [:]
+  for pair in words(text) {
+    (a, b) = tuple(split(pair, "-"))
+    g[a] = get(g, a) or(#[]) + #[b]
+    g[b] = get(g, b) or(#[]) + #[a]
+  }
+  g
+}
+
+rung = graph(pairs)
+# ANCHOR_END: graph
+
+# ANCHOR: triangles
+fn triangles(g) = [#[a, b, c] for (a, friends) in g for b in friends if a < b
+                   for c in friends & g[b] if b < c]
+
+test len(triangles(rung)) == 6
+test #["eli", "fay", "gus"] in triangles(rung)
+# ANCHOR_END: triangles
+
+# ANCHOR: bk
+var calls = 0
+
+fn biggest(g, chosen, maybe, ruledOut) {
+  calls += 1
+  if len(maybe) == 0 {
+    return if len(ruledOut) == 0 { chosen } else { #[] }
+  }
+  var best = #[]
+  var open = maybe
+  var shut = ruledOut
+  for v in maybe {
+    found = biggest(g, chosen + #[v], open & g[v], shut & g[v])
+    if len(found) > len(best) { best = found }
+    open -= #[v]
+    shut += #[v]
+  }
+  best
+}
+
+fn largestClique(g) = biggest(g, #[], set(keys(g)), #[])
+
+test largestClique(rung) == #["ada", "bea", "cy", "dot"]
+test calls == 28
+# ANCHOR_END: bk

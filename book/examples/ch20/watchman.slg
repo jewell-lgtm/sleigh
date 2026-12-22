@@ -1,0 +1,38 @@
+# Puzzle: the night watchman
+
+# ANCHOR: step
+# (tower, is the lamp lit?) one minute later, on a wall of `towers` towers
+fn walk((tower, lit), towers) {
+  next = if lit { (tower + 3) % towers } else { (2 * tower + 1) % towers }
+  (next, if next % 2 == 0 { !lit } else { lit })
+}
+
+test walk((0, true), 1013) == (3, true)
+test walk((3, true), 1013) == (6, false)
+test walk((6, false), 1013) == (13, false)
+# ANCHOR_END: step
+
+# ANCHOR: naive
+fn naive(towers, minutes) {
+  var s = (0, true)
+  for m in 1..minutes { s = walk(s, towers) }
+  s[0]
+}
+
+test naive(1013, 3) == 13
+test naive(1013, 1000) == 442
+# ANCHOR_END: naive
+
+# ANCHOR: fast
+fn fast(towers, minutes) = (iterate((0, true)) { walk(it, towers) } |> nth(minutes))[0]
+
+test cycle(iterate((0, true)) { walk(it, 1013) }) == (0, 1883)
+test fast(1013, 1000) == 442
+test all([0, 1, 7, 500, 5000, 20000]) { fast(1013, it) == naive(1013, it) }
+test fast(1013, 1e15) == 989
+# ANCHOR_END: fast
+
+fn main(input) {
+  [how, n] = words(input)
+  if how == "naive" { naive(1013, int(n)) } else { fast(1013, int(n)) }
+}

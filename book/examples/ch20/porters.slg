@@ -1,0 +1,48 @@
+# Puzzle: the porters
+
+# ANCHOR: yard
+# porters a, b, c must each reach the door with their own letter in capitals.
+# one porter moves one cell at a time; porters may pass through each other
+yard = "a..#...C
+.#.#.#..
+.#...#.B
+b..#.#..
+.#.#...A
+c..#.#.."
+
+g = grid(yard)
+
+fn open(p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+# ANCHOR_END: yard
+
+# ANCHOR: one
+# part one: just porter a
+fn alone(who) = bfs(locate(g, who)) to(locate(g, upper(who))) { open(it) }
+
+test alone('a') == 11
+# ANCHOR_END: one
+
+# ANCHOR: naive
+# all porters at once: the state is everyone's position, and a move changes one of them
+fn together(names) {
+  start = [locate(g, who) for who in names]
+  goal = [locate(g, upper(who)) for who in names]
+  bfs(start) to(goal) { all => [put(all, i, q) for i in 0..<len(all) for q in open(all[i])] }
+}
+
+test together("a") == 11
+test together("ab") == 23
+# ANCHOR_END: naive
+
+# ANCHOR: fast
+# nobody gets in anybody's way, so the best joint plan is everyone's own best plan
+fn apart(names) = sum([alone(who) for who in names])
+
+test apart("ab") == together("ab")
+test apart("abc") == 35
+# ANCHOR_END: fast
+
+fn main(input) {
+  [how, names] = words(input)
+  if how == "naive" { together(names) } else { apart(names) }
+}

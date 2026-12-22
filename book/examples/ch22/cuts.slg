@@ -1,0 +1,63 @@
+# the few links that hold a graph together
+
+# ANCHOR: input
+valley = "mill-weir weir-ford ford-mill ford-barn barn-kirk kirk-inn inn-barn inn-quay quay-kirk kirk-ford"
+
+fn links(text) = words(text) |> map { tuple(split(it, "-")) }
+
+fn graph(edges) {
+  var g = [:]
+  for (a, b) in edges {
+    g[a] = get(g, a) or(#[]) + #[b]
+    g[b] = get(g, b) or(#[]) + #[a]
+  }
+  g
+}
+# ANCHOR_END: input
+
+# ANCHOR: bridges
+fn groups(nodes, edges) {
+  g = [n: #[] for n in nodes] + graph(edges)
+  len(components(nodes) { g[it] })
+}
+
+fn bridges(edges) {
+  nodes = keys(graph(edges))
+  [e for e in edges if groups(nodes, [x for x in edges if x != e]) > 1]
+}
+
+test bridges(links(valley)) == []
+test bridges(links(valley + " quay-pier")) == [("quay", "pier")]
+# ANCHOR_END: bridges
+
+# ANCHOR: pairs
+fn cutPairs(edges) {
+  nodes = keys(graph(edges))
+  [(e, f) for (e, f) in pairs(edges) if groups(nodes, [x for x in edges if x != e && x != f]) > 1]
+}
+
+test len(cutPairs(links(valley))) == 5
+test (("ford", "barn"), ("kirk", "ford")) in cutPairs(links(valley))
+# ANCHOR_END: pairs
+
+# ANCHOR: flow
+fn minCut(edges, source, sink) {
+  g = graph(edges)
+  var room = [(a, b): 1 for (a, others) in g for b in others]
+  var routes = 0
+  while true {
+    route = path(source) to(sink) { a => [b for b in g[a] if room[(a, b)] > 0] }
+    if route == () { break }
+    for (a, b) in zip(route, route[1..]) {
+      room[(a, b)] -= 1
+      room[(b, a)] += 1
+    }
+    routes += 1
+  }
+  near = floodfill(source) { a => [b for b in g[a] if room[(a, b)] > 0] }
+  (routes, [(a, b) for (a, b) in edges if (a in near) != (b in near)])
+}
+
+test minCut(links(valley), "mill", "quay") == (2, [("mill", "weir"), ("ford", "mill")])
+test minCut(links(valley), "barn", "kirk") == (3, [("ford", "barn"), ("barn", "kirk"), ("inn", "barn")])
+# ANCHOR_END: flow

@@ -331,3 +331,140 @@ Chapters 14 to 17. You are here when every box above is ticked and each of these
 <p class="milestone-state"></p>
 
 </div>
+
+## <a href="18-breaking-down.html">18. From puzzle to program</a> <span class="progress-count" data-chapter="ch18"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch18:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch18:run"> Ran the listings in <code>book/examples/ch18/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch18:puzzle:1"> Puzzle, <em>the rumour</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch18:puzzle:2"> Puzzle, <em>the collection tin</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch18:puzzle:3"> Puzzle, <em>the ovens</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch18:ex:1"> Exercise 1: In the rumour puzzle, how many people know after exactly two evenings, starting from Ada?</label></li>
+<li><label><input type="checkbox" data-key="ch18:ex:2"> Exercise 2: A cave has walls, a start S, an exit E and barrels of lamp oil L.</label></li>
+<li><label><input type="checkbox" data-key="ch18:ex:3"> Exercise 3: In the collection tin puzzle, count the stretches whose total is a multiple of k.</label></li>
+<li><label><input type="checkbox" data-key="ch18:ex:4"> Exercise 4: Each oven now needs a warm-up before it starts its first loaf.</label></li>
+<li><label><input type="checkbox" data-key="ch18:ex:5"> Exercise 5: Without running anything, say whether each of these is fine, a wait, or out of the questi…</label></li>
+<li><label><input type="checkbox" data-key="ch18:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+## <a href="19-choosing.html">19. Choosing the technique</a> <span class="progress-count" data-chapter="ch19"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch19:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch19:run"> Ran the listings in <code>book/examples/ch19/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch19:puzzle:1"> Puzzle, <em>the log piles</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:1"> Exercise 1: Stepping stones cross a stream.</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:2"> Exercise 2: Rewrite the stepping stones bottom-up so that it keeps only the last four answers.</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:3"> Exercise 3: For the hillside, return the cells of a longest run, in order, by walking the finished ta…</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:4"> Exercise 4: Coins have values 1, 4 and 6.</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:5"> Exercise 5: Name the technique you would try first for each: (a) the fewest button presses to turn on…</label></li>
+<li><label><input type="checkbox" data-key="ch19:ex:6"> Exercise 6: Put a grid in a top-level var, write memo fn run(p) that reads it, and show in a test tha…</label></li>
+<li><label><input type="checkbox" data-key="ch19:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+## <a href="20-scale.html">20. When part 2 will not finish</a> <span class="progress-count" data-chapter="ch20"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch20:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch20:run"> Ran the listings in <code>book/examples/ch20/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch20:puzzle:1"> Puzzle, <em>the night watchman</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch20:puzzle:2"> Puzzle, <em>the paper chain</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch20:puzzle:3"> Puzzle, <em>the sweet jar</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch20:puzzle:4"> Puzzle, <em>the fence painters</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch20:puzzle:5"> Puzzle, <em>the porters</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch20:ex:1"> Exercise 1: The sum of the differences |a − b| over every pair in a list.</label></li>
+<li><label><input type="checkbox" data-key="ch20:ex:2"> Exercise 2: A marker starts on post 0 of a ring of 360 posts and moves 48 posts each step.</label></li>
+<li><label><input type="checkbox" data-key="ch20:ex:3"> Exercise 3: Each round, a token of value v is replaced by a token of value 2v mod 7, and if v is odd…</label></li>
+<li><label><input type="checkbox" data-key="ch20:ex:4"> Exercise 4: Count the strings of n letters from a, b, c in which no letter appears twice running and…</label></li>
+<li><label><input type="checkbox" data-key="ch20:ex:5"> Exercise 5: Each bell rings first at its own minute and then every p minutes, for its own p.</label></li>
+<li><label><input type="checkbox" data-key="ch20:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+## <a href="21-spotting-maths.html">21. It was maths all along</a> <span class="progress-count" data-chapter="ch21"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch21:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch21:run"> Ran the listings in <code>book/examples/ch21/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch21:puzzle:1"> Puzzle, <em>The Crate Packer</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch21:puzzle:2"> Puzzle, <em>The Wagon Train</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch21:puzzle:3"> Puzzle, <em>The Lantern Boats</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch21:puzzle:4"> Puzzle, <em>The Three Ledgers</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch21:puzzle:5"> Puzzle, <em>The Rain Barrels</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:1"> Exercise 1: A sign painter charges a fixed fee per sign plus a fee per letter.</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:2"> Exercise 2: Nine lamps stand in a row and five are lit.</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:3"> Exercise 3: One bell first rings at minute 5 and then every 12 minutes.</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:4"> Exercise 4: Your naive solver prints 3, 11, 25, 45, 71, 103 for sizes 1 to 6.</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:5"> Exercise 5: A counter starts at 1.</label></li>
+<li><label><input type="checkbox" data-key="ch21:ex:6"> Exercise 6: Every evening a third of the bees in hive A move to hive B, and at the same moment a quar…</label></li>
+<li><label><input type="checkbox" data-key="ch21:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+<div class="milestone" data-from="18" data-to="21">
+
+### Milestone 6: I can attack a puzzle I have not seen
+
+Chapters 18 to 21. You are here when every box above is ticked and each of these is true:
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="m6:can:1"> Before coding I can say the output, the state, and the size of the search in one line each</label></li>
+<li><label><input type="checkbox" data-key="m6:can:2"> I can tell from the statement which technique it wants, and name the signal that told me</label></li>
+<li><label><input type="checkbox" data-key="m6:can:3"> I know when to use plain recursion, <code>memo fn</code>, my own map, or a bottom-up table, and why</label></li>
+<li><label><input type="checkbox" data-key="m6:can:4"> When stuck I have a list of things to try instead of staring</label></li>
+<li><label><input type="checkbox" data-key="m6:can:5"> I can estimate how long naive code will take at part 2's scale before I run it, and say what to change</label></li>
+<li><label><input type="checkbox" data-key="m6:can:6"> I ask "does order matter, and does twice the action do twice as much?" and recognise equations when the answer says so</label></li>
+</ul>
+
+<p class="milestone-state"></p>
+
+</div>
+
+## <a href="22-more-graphs.html">22. More graphs</a> <span class="progress-count" data-chapter="ch22"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch22:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch22:run"> Ran the listings in <code>book/examples/ch22/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch22:puzzle:1"> Puzzle, <em>The last ferry</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch22:puzzle:2"> Puzzle, <em>The lamplighter's round</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch22:puzzle:3"> Puzzle, <em>Two sittings</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:1"> Exercise 1: In "The last ferry", two routes are already running and cost the council nothing: voe to</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:2"> Exercise 2: Still with the ferries in their weekly order: after each week, how many islands are in the</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:3"> Exercise 3: A map says who owes money to whom:</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:4"> Exercise 4: The lamplighter no longer has to return to the gate and may finish at any lamp.</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:5"> Exercise 5: Write cliqueWith(g, who): the largest group of ringers that includes a given person and in</label></li>
+<li><label><input type="checkbox" data-key="ch22:ex:6"> Exercise 6: Each job in a workshop takes some days and cannot start until the jobs it needs are finis…</label></li>
+<li><label><input type="checkbox" data-key="ch22:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+## <a href="23-modular.html">23. Remainders, cycles and the Chinese remainder theorem</a> <span class="progress-count" data-chapter="ch23"></span>
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="ch23:read"> Read the chapter</label></li>
+<li><label><input type="checkbox" data-key="ch23:run"> Ran the listings in <code>book/examples/ch23/</code> and changed something to see a test fail</label></li>
+<li><label><input type="checkbox" data-key="ch23:puzzle:1"> Puzzle, <em>the bell towers</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch23:puzzle:2"> Puzzle, <em>the cloakroom carousel</em>: solved again from an empty file, tests green</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:1"> Exercise 1: Children sit in a circle on seats numbered 1 to n.</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:2"> Exercise 2: Three ferries leave a harbour: every 12 minutes from minute 5, every 18 from minute 11, e…</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:3"> Exercise 3: One clockwork bird from this chapter sings many times.</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:4"> Exercise 4: In the cloakroom you do not have the instruction list.</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:5"> Exercise 5: Using factorial tables modulo 1,000,000,007, count the ways to share n identical sweets a…</label></li>
+<li><label><input type="checkbox" data-key="ch23:ex:6"> Exercise 6: A counter shows a seed.</label></li>
+<li><label><input type="checkbox" data-key="ch23:answers"> Compared mine with the answers in Appendix D</label></li>
+</ul>
+
+<div class="milestone" data-from="22" data-to="23">
+
+### Milestone 7: I know the deep cuts
+
+Chapters 22 and 23. You are here when every box above is ticked and each of these is true:
+
+<ul class="progress-list">
+<li><label><input type="checkbox" data-key="m7:can:1"> I can tell from the question whether a graph wants components, a spanning tree, all-pairs distances, cliques or a tour</label></li>
+<li><label><input type="checkbox" data-key="m7:can:2"> I can write union-find from memory</label></li>
+<li><label><input type="checkbox" data-key="m7:can:3"> I recognise independent cycles lining up, and reach for <code>lcm</code> or <code>crt</code> instead of simulating</label></li>
+<li><label><input type="checkbox" data-key="m7:can:4"> I can follow one position through a rearrangement and apply it a quadrillion times</label></li>
+</ul>
+
+<p class="milestone-state"></p>
+
+</div>

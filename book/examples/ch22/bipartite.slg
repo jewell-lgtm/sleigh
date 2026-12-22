@@ -1,0 +1,53 @@
+# Two sittings: can the nodes be split into two camps with every link running between them?
+
+# ANCHOR: input
+example = "holly-ivy
+ivy-yew
+yew-fir
+fir-holly
+fir-larch
+larch-rowan
+rowan-elder"
+# ANCHOR_END: input
+
+# ANCHOR: graph
+fn graph(text) {
+  var g = [:]
+  for line in lines(text) {
+    (a, b) = tuple(split(line, "-"))
+    g[a] = get(g, a) or(#[]) + #[b]
+    g[b] = get(g, b) or(#[]) + #[a]
+  }
+  g
+}
+# ANCHOR_END: graph
+
+# ANCHOR: colour
+fn camps(g) {
+  var side = [:]
+  for start in keys(g) {
+    if start !in side {
+      reach = bfs(start) { g[it] }
+      for (n, steps) in reach { side[n] = steps % 2 }
+    }
+  }
+  for (a, others) in g {
+    for b in others {
+      if side[a] == side[b] { return () }
+    }
+  }
+  side
+}
+
+fn main(input) {
+  side = camps(graph(input))
+  if side == () { () } else { len([n for (n, s) in side if s == 0]) * len([n for (n, s) in side if s == 1]) }
+}
+
+test camps(graph(example)) == ["elder": 0, "fir": 1, "holly": 0, "ivy": 1, "larch": 0, "rowan": 1, "yew": 0]
+test main(example) == 12
+# ANCHOR_END: colour
+
+# ANCHOR: odd
+test main(example + "\nivy-fir") == ()
+# ANCHOR_END: odd

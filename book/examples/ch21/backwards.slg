@@ -1,0 +1,53 @@
+# from the output backwards: what kind of sequence is this?
+
+# ANCHOR: helpers
+fn differences(xs) = [b - a for [a, b] in windows(xs, 2)]
+fn ratios(xs) = [b / a for [a, b] in windows(xs, 2) if a != 0]
+fn same(xs) = all(xs) { it == xs[0] }
+
+# how many rounds of differences until all are equal, or () if it never settles
+fn degree(xs) = if len(xs) < 3 { () } else if same(xs) { 0 } else { bump(degree(differences(xs))) }
+fn bump(()) = ()
+fn bump(d) = d + 1
+
+# the shortest repeat length, or ()
+fn period(xs) = find(1..len(xs) // 2) { p => all(0..<(len(xs) - p)) { xs[it] == xs[it + p] } }
+# ANCHOR_END: helpers
+
+# ANCHOR: shape
+fn shape(xs) {
+  d = degree(xs)
+  if d != () { return "polynomial, degree " + str(d) }
+  p = period(xs)
+  if p != () { return "repeats every " + str(p) }
+  if len(ratios(xs)) == len(xs) - 1 && same(ratios(xs)) { return "geometric, ratio " + str(ratios(xs)[0]) }
+  if same(ratios(differences(xs))) { return "geometric plus a constant, ratio " + str(ratios(differences(xs))[0]) }
+  "no simple shape: look at the ratios"
+}
+# ANCHOR_END: shape
+
+# ANCHOR: tests
+test shape([7, 7, 7, 7, 7, 7]) == "polynomial, degree 0"
+test shape([4, 7, 10, 13, 16, 19, 22, 25]) == "polynomial, degree 1"
+test shape([1, 5, 13, 25, 41, 61, 85, 113]) == "polynomial, degree 2"
+test shape([3, 1, 4, 1, 3, 1, 4, 1, 3, 1]) == "repeats every 4"
+test shape([3, 6, 12, 24, 48, 96]) == "geometric, ratio 2"
+test shape([1, 3, 7, 15, 31, 63, 127]) == "geometric plus a constant, ratio 2"
+test shape([1, 1, 2, 3, 5, 8, 13, 21, 34, 55]) == "no simple shape: look at the ratios"
+# ANCHOR_END: tests
+
+# ANCHOR: settle
+# ratios in thousandths, since there are no decimals: do they settle?
+fn perMille(xs) = [floor(r * 1000) for r in ratios(xs)]
+
+test perMille([1, 1, 2, 3, 5, 8, 13, 21, 34, 55]) == [1000, 2000, 1500, 1666, 1600, 1625, 1615, 1619, 1617]
+# ANCHOR_END: settle
+
+# ANCHOR: ledgers
+fn night((red, blue, green)) = (blue + green, red + 2 * green, red + blue)
+totals = [sum(iterate((3, 1, 4), night) |> nth(n)) for n in 0..9]
+
+test totals == [8, 20, 44, 104, 236, 548, 1256, 2900, 6668, 15368]
+test shape(totals) == "no simple shape: look at the ratios"
+test perMille(totals)[4..] == [2322, 2291, 2308, 2299, 2304]
+# ANCHOR_END: ledgers

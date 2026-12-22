@@ -1,0 +1,60 @@
+# A linear recurrence run for a huge number of steps, modulo m.
+# Hutches: each season every pair of rabbits has 3 litters and every pair of last season's
+# young has 2 more:  r(n) = 3 * r(n - 1) + 2 * r(n - 2),  r(0) = 1, r(1) = 4.
+
+# ANCHOR: slow
+fn rabbitsSlow(n, m) {
+  var prev = 1
+  var cur = 4
+  for _ in 1..<n {
+    next = (3 * cur + 2 * prev) % m
+    prev = cur
+    cur = next
+  }
+  if n == 0 { 1 } else { cur }
+}
+test [rabbitsSlow(n, 1000) for n in 0..5] == [1, 4, 14, 50, 178, 634]
+# ANCHOR_END: slow
+
+# ANCHOR: matrix
+# matrices as lists of rows; every entry reduced mod m
+fn matMul(a, b, m) = [[sum([a[i][k] * b[k][j] for k in 0..<len(b)]) % m for j in 0..<len(b[0])] for i in 0..<len(a)]
+
+fn identity(size) = [[if i == j { 1 } else { 0 } for j in 0..<size] for i in 0..<size]
+
+fn matPow(a, 0, m) = identity(len(a))
+fn matPow(a, e, m) {
+  half = matPow(a, e // 2, m)
+  twice = matMul(half, half, m)
+  if e % 2 == 0 { twice } else { matMul(twice, a, m) }
+}
+# ANCHOR_END: matrix
+
+# ANCHOR: fast
+# one season:  (r(n), r(n - 1))  ->  (3 * r(n) + 2 * r(n - 1), r(n))
+season = [[3, 2], [1, 0]]
+
+fn rabbits(n, m) {
+  if n == 0 { return 1 }
+  grown = matMul(matPow(season, n - 1, m), [[4], [1]], m)
+  grown[0][0]
+}
+# ANCHOR_END: fast
+
+# ANCHOR: tests
+p = 1_000_000_007
+test [rabbits(n, 1000) for n in 0..5] == [1, 4, 14, 50, 178, 634]
+test all(0..60) { rabbits(it, p) == rabbitsSlow(it, p) }
+test rabbits(5000, p) == rabbitsSlow(5000, p)
+test rabbits(10 ** 18, p) == 140_791_406
+
+# Fibonacci is the same machine with a different matrix
+fn fib(n, m) = matPow([[1, 1], [1, 0]], n, m)[0][1]
+test [fib(n, 1000) for n in 0..10] == [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+test fib(10 ** 18, p) == 209_783_453
+# ANCHOR_END: tests
+
+fn main(input) = match words(input) {
+  case ["slow", n] => rabbitsSlow(int(n), p)
+  case [n] => rabbits(int(n), p)
+}

@@ -1,0 +1,68 @@
+# Puzzle: the collection tin
+
+example = "3 4 -2 5 1 -1 6"
+
+# ANCHOR: slow
+# every stretch (i..j), summed from scratch: three nested loops' worth of work
+fn slow(xs, target) = count([(i, j) for i in 0..<len(xs) for j in i..<len(xs) if sum(xs[i..j]) == target])
+
+test slow(ints(example), 7) == 3          # 3+4, 4-2+5 and 4-2+5+1-1
+test slow([7], 7) == 1
+test slow([1, 2], 7) == 0
+# ANCHOR_END: slow
+
+# ANCHOR: prefix
+# totals[k] is the takings of the first k days, so days i..j took totals[j + 1] - totals[i]
+fn totals(xs) = scan(xs) from(0) { t, x => t + x }
+
+test totals(ints(example)) == [0, 3, 7, 5, 10, 11, 10, 16]
+# ANCHOR_END: prefix
+
+# ANCHOR: fast
+# walk the running totals once. a stretch ending here sums to target exactly when
+# an earlier running total was (this one - target), so count how often that was seen.
+# the state is (answer so far, how many times each total has been seen)
+fn fast(xs, target) {
+  var seen = [:]
+  var found = 0
+  for t in totals(xs) {
+    found += get(seen, t - target) or(0)
+    seen[t] = (get(seen, t) or(0)) + 1
+  }
+  found
+}
+
+fn main(input) = fast(ints(input), 7)
+
+test fast(ints(example), 7) == 3
+test main(example) == 3
+# ANCHOR_END: fast
+
+# ANCHOR: oracle
+# many small made-up inputs: the fast version must agree with the slow one on all of them
+fn noise(seed, n) = iterate(seed) { (it * 37 + 11) % 101 } |> take(n) |> map { it % 9 - 3 }
+
+test noise(1, 6) == [-2, 0, 4, 1, 3, -2]
+test all(1..40) { seed => fast(noise(seed, 12), 4) == slow(noise(seed, 12), 4) }
+test all(1..40) { seed => fast(noise(seed, 9), 0) == slow(noise(seed, 9), 0) }
+# ANCHOR_END: oracle
+
+# ANCHOR: longest
+# part two: the longest stretch that sums to the target, or 0 if there is none.
+# same walk; the state now remembers where each total was FIRST seen
+fn longest(xs, target) {
+  var firstAt = [:]
+  var best = 0
+  for (k, t) in enumerate(totals(xs)) {
+    if (t - target) in firstAt { best = max(best, k - firstAt[t - target]) }
+    if t !in firstAt { firstAt[t] = k }
+  }
+  best
+}
+
+fn slowLongest(xs, target) =
+  max([0] + [j - i + 1 for i in 0..<len(xs) for j in i..<len(xs) if sum(xs[i..j]) == target])
+
+test longest(ints(example), 7) == 5
+test all(1..40) { seed => longest(noise(seed, 12), 4) == slowLongest(noise(seed, 12), 4) }
+# ANCHOR_END: longest

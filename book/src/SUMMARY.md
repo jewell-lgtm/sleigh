@@ -26,7 +26,19 @@
 - [Intervals and sweeps](16-intervals.md)
 - [Combinatorics and brute force](17-combinatorics.md)
 
-# Part III: Reference
+# Part III: Method
+
+- [From puzzle to program](18-breaking-down.md)
+- [Choosing the technique](19-choosing.md)
+- [When part 2 will not finish](20-scale.md)
+- [It was maths all along](21-spotting-maths.md)
+
+# Part IV: Going further
+
+- [More graphs](22-more-graphs.md)
+- [Remainders, cycles and the Chinese remainder theorem](23-modular.md)
+
+# Part V: Reference
 
 - [A. The standard library](a-reference.md)
 - [B. Gotchas](b-gotchas.md)
@@ -49,3 +61,9 @@
   - [Chapter 15](answers/ch15.md)
   - [Chapter 16](answers/ch16.md)
   - [Chapter 17](answers/ch17.md)
+  - [Chapter 18](answers/ch18.md)
+  - [Chapter 19](answers/ch19.md)
+  - [Chapter 20](answers/ch20.md)
+  - [Chapter 21](answers/ch21.md)
+  - [Chapter 22](answers/ch22.md)
+  - [Chapter 23](answers/ch23.md)

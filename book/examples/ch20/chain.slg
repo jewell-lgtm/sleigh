@@ -1,0 +1,34 @@
+# Puzzle: the paper chain
+
+# ANCHOR: naive
+# each evening every link is cut out and replaced by two: colours run 0..9
+fn grow(c) = [(c + 1) % 10, (c * 3) % 10]
+
+fn naive(start, evenings) = iterate(start) { flatMap(it, grow) } |> nth(evenings) |> sum
+
+test grow(4) == [5, 2]
+test iterate([4, 7]) { flatMap(it, grow) } |> nth(2) == [6, 5, 3, 6, 9, 4, 2, 3]
+test naive([4, 7], 2) == 38
+test naive([4, 7], 12) == 36876
+# ANCHOR_END: naive
+
+# ANCHOR: fast
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with(_ + _) }
+
+# colour -> how many links of it
+fn evening(chain) = tally([(next, n) for (c, n) in chain for next in grow(c)])
+
+fn fast(start, evenings) {
+  chain = iterate(counts(start)) { evening(it) } |> nth(evenings)
+  sum([c * n for (c, n) in chain])
+}
+
+test evening([4: 1, 7: 1]) == [1: 1, 2: 1, 5: 1, 8: 1]
+test all(0..14) { fast([4, 7], it) == naive([4, 7], it) }
+test fast([4, 7], 90) == 11141460353568422474092118018
+# ANCHOR_END: fast
+
+fn main(input) {
+  [how, n] = words(input)
+  if how == "naive" { naive([4, 7], int(n)) } else { fast([4, 7], int(n)) }
+}

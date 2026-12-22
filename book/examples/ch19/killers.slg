@@ -1,0 +1,49 @@
+# the same answer, with and without the slow part
+
+fn noise(n) = iterate(1) { (it * 48271 + 11) % 2147483647 } |> take(n) |> map { it % (n * 4) }
+
+# ANCHOR: member
+# how many of the wanted numbers are in the stock?
+fn inList(stock, wanted) = count(wanted) { it in stock }
+fn inSet(stock, wanted) {
+  have = set(stock)
+  count(wanted) { it in have }
+}
+
+test inList(noise(300), 0..<300) == inSet(noise(300), 0..<300)
+# ANCHOR_END: member
+
+# ANCHOR: pairs
+# how many pairs of numbers add up to the target?
+fn pairsLoop(xs, target) = count(pairs(xs)) { a, b => a + b == target }
+
+# for each number, how many EARLIER numbers are its complement
+fn pairsMap(xs, target) {
+  var seen = [:]
+  var found = 0
+  for x in xs {
+    found += get(seen, target - x) or(0)
+    seen[x] = (get(seen, x) or(0)) + 1
+  }
+  found
+}
+
+test pairsLoop([1, 5, 3, 3, 5], 6) == 3
+test pairsMap([1, 5, 3, 3, 5], 6) == 3
+test pairsLoop(noise(200), 400) == pairsMap(noise(200), 400)
+# ANCHOR_END: pairs
+
+# ANCHOR: main
+fn main(input) {
+  [how, size] = words(input)
+  n = int(size)
+  xs = noise(n)
+  match how {
+    case "inList"    => inList(xs, 0..<n)
+    case "inSet"     => inSet(xs, 0..<n)
+    case "pairsLoop" => pairsLoop(xs, n)
+    case "pairsMap"  => pairsMap(xs, n)
+    case "none"      => len(xs)
+  }
+}
+# ANCHOR_END: main

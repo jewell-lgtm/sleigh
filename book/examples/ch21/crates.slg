@@ -1,0 +1,91 @@
+# puzzle: The Crate Packer
+
+example = "A 4 3, B 1 5, send 23 30
+A 2 7, B 6 3, send 40 51
+A 5 2, B 3 4, send 31 18
+A 3 1, B 1 2, send 5 15"
+
+# ANCHOR: naive
+# try every pair of counts. An order of size n costs about n * n tries.
+fn naive([a, c, b, d, e, f]) {
+  for x in 0..e {
+    for y in 0..e {
+      if a * x + b * y == e && c * x + d * y == f { return x + y }
+    }
+  }
+  0
+}
+
+fn part1(input) = input |> lines |> map(ints) |> map(naive) |> sum
+# ANCHOR_END: naive
+
+# ANCHOR: solve
+# a * x + b * y == e and c * x + d * y == f, by Cramer's rule
+fn crates([a, c, b, d, e, f]) {
+  det = a * d - b * c
+  if det == 0 { fail("the two crates are in proportion: not one answer but none or many") }
+  x = (e * d - b * f) / det
+  y = (a * f - e * c) / det
+  if den(x) == 1 && den(y) == 1 && x >= 0 && y >= 0 { x + y } else { 0 }
+}
+
+fn scaled([a, c, b, d, e, f], k) = [a, c, b, d, e * k, f * k]
+
+fn part2(input) = input |> lines |> map(ints) |> map { crates(scaled(it, 10 ** 13)) } |> sum
+# ANCHOR_END: solve
+
+# ANCHOR: tests
+test part1(example) == 15
+test all(lines(example) |> map(ints)) { naive(it) == crates(it) }
+test part2(example) == 15 * 10 ** 13
+# ANCHOR_END: tests
+
+# --- elimination, as in the chapter Linear algebra with exact fractions ---
+# Reduced row echelon form of a list of rows. Gives (rows, pivot columns).
+# Arithmetic is exact, so any non-zero entry will do as a pivot.
+fn rref(rows) {
+  var m = rows
+  var pivots = []
+  var r = 0
+  for c in 0..<len(m[0]) {
+    candidates = [i for i in r..<len(m) if m[i][c] != 0]
+    if candidates == [] { continue }
+    p = candidates[0]
+    pivotRow = [x / m[p][c] for x in m[p]]
+    m[p] = m[r]
+    m[r] = pivotRow
+    for i in 0..<len(m) {
+      f = m[i][c]
+      if i != r && f != 0 {
+        m[i] = [x - f * y for (x, y) in zip(m[i], pivotRow)]
+      }
+    }
+    pivots += [c]
+    r += 1
+  }
+  (m, pivots)
+}
+
+# ANCHOR: three
+fn isCount(x) = den(x) == 1 && x >= 0
+
+# kinds[j][i]: how many of good i one crate of kind j holds. One equation per good.
+fn fill(kinds, order) {
+  n = len(kinds)
+  rows = [[kinds[j][i] for j in 0..<n] + [order[i]] for i in 0..<len(order)]
+  (m, pivots) = rref(rows)
+  if n in pivots { return "impossible" }
+  if len(pivots) < n { return "a family" }
+  counts = [m[j][n] for j in 0..<n]
+  if all(counts, isCount) { counts } else { "impossible" }
+}
+
+kinds = [[4, 3, 1], [1, 5, 2], [2, 1, 6]]
+
+test fill(kinds, [26, 34, 41]) == [3, 4, 5]
+test fill(kinds, [26, 34, 42]) == "impossible"                     # fractions
+test fill(kinds, [26 * 10 ** 13, 34 * 10 ** 13, 41 * 10 ** 13]) == [3 * 10 ** 13, 4 * 10 ** 13, 5 * 10 ** 13]
+# the third kind is one A plus one B in a single crate: nothing pins the counts down
+test fill([[4, 3, 1], [1, 5, 2], [5, 8, 3]], [16, 29, 11]) == "a family"
+test fill([[4, 3, 1], [1, 5, 2], [5, 8, 3]], [16, 29, 12]) == "impossible"
+# ANCHOR_END: three

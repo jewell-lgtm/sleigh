@@ -1,0 +1,54 @@
+# Numbers too big to keep, when only their remainders are ever asked for.
+# A brewer's yeast count: on odd hours it squares, on even hours it is multiplied by 17 and
+# 3 is added. Three sieves catch the hours at which the count divides by 6, 10 or 15.
+
+# ANCHOR: grow
+sieves = [6, 10, 15]
+
+fn grow(count, hour) = if hour % 2 == 1 { count * count } else { count * 17 + 3 }
+
+# how many sieve catches in the first `hours` hours, keeping the count mod m (0: keep it all)
+fn catches(start, hours, m) {
+  var count = start
+  var total = 0
+  for hour in 1..hours {
+    count = grow(count, hour)
+    if m > 0 { count = count % m }
+    total += sieves |> filter { count % it == 0 } |> len
+  }
+  total
+}
+# ANCHOR_END: grow
+
+# ANCHOR: tests
+test catches(2, 24, 0) == 4                      # exact: the count has 6,311 digits by then
+test catches(2, 24, 30) == 4                     # mod lcm(6, 10, 15) = 30: the same catches
+test sieves |> reduce(lcm) == 30 && product(sieves) == 900
+test catches(2, 24, 900) == 4                    # any common multiple works; the lcm is the smallest
+test catches(2, 24, 60) == 4
+test catches(2, 24, 6) != 4                      # 10 and 15 do not divide 6: their tests are wrecked
+test catches(2, 100_000, 30) == 16_667
+# ANCHOR_END: tests
+
+# ANCHOR: breaks
+# Add one rule that is not +, - or *: every third hour the brewer pours half away.
+fn growPour(count, hour) = if hour % 3 == 0 { count // 2 } else { grow(count, hour) }
+
+fn catchesPour(start, hours, m) {
+  var count = start
+  var total = 0
+  for hour in 1..hours {
+    count = growPour(count, hour)
+    if m > 0 { count = count % m }
+    total += sieves |> filter { count % it == 0 } |> len
+  }
+  total
+}
+test catchesPour(3, 30, 0) == 19
+test catchesPour(3, 30, 30) == 15                # halving a remainder is not the remainder of the half
+# ANCHOR_END: breaks
+
+fn main(input) = match words(input) {
+  case ["exact", n] => catches(2, int(n), 0)
+  case [n] => catches(2, int(n), 30)
+}

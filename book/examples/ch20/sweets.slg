@@ -1,0 +1,31 @@
+# Puzzle: the sweet jar
+
+# ANCHOR: naive
+# two players take turns removing 2, 5 or 6 sweets. a player who cannot move loses.
+# with n sweets in the jar and your turn to play, can you force a win?
+fn wins(n) = any([2, 5, 6]) { take => take <= n && !wins(n - take) }
+
+test !wins(0) && !wins(1)      # no move is possible
+test wins(2) && wins(3) && !wins(4)
+test count(1..20) { wins(it) } == 13
+# ANCHOR_END: naive
+
+# ANCHOR: memo
+memo fn winsMemo(n) = any([2, 5, 6]) { take => take <= n && !winsMemo(n - take) }
+
+fn fast(limit) = count(1..limit) { winsMemo(it) }
+
+test all(0..30) { winsMemo(it) == wins(it) }
+test fast(20) == 13
+test fast(5000) == 3182
+# ANCHOR_END: memo
+
+# ANCHOR: period
+# the answers for 0, 1, 2, ... as a string of W and L
+test join([if winsMemo(n) { "W" } else { "L" } for n in 0..21]) == "LLWWLWWWLWWLLWWLWWWLWW"
+# ANCHOR_END: period
+
+fn main(input) {
+  [how, n] = words(input)
+  if how == "naive" { count(1..int(n)) { wins(it) } } else { fast(int(n)) }
+}

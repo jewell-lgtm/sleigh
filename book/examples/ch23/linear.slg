@@ -1,0 +1,49 @@
+# Inverses, linear congruences, and the general way to merge two congruences.
+
+# ANCHOR: inverse
+test inverse(3) mod(7) == 5 && 3 * 5 % 7 == 1
+
+# every non-zero residue has an inverse when the modulus is prime
+test [inverse(a) mod(11) for a in 1..10] == [1, 6, 4, 3, 9, 2, 8, 7, 5, 10]
+
+# with a composite modulus only the numbers sharing no factor with it do
+fn invertible(m) = [a for a in 1..<m if gcd(a, m) == 1]
+test invertible(12) == [1, 5, 7, 11]
+test [inverse(a) mod(12) for a in invertible(12)] == [1, 5, 7, 11]
+# ANCHOR_END: inverse
+
+# ANCHOR: fermat
+p = 1_000_000_007
+
+# Fermat: for prime p and a not a multiple of p, a ** (p - 1) is 1 mod p
+test pow(123_456, p - 1) mod(p) == 1
+# so a ** (p - 2) is the inverse
+fn inversePrime(a, p) = pow(a, p - 2) mod(p)
+test inversePrime(123_456, p) == inverse(123_456) mod(p)
+
+# it is a theorem about primes only
+test pow(2, 15 - 1) mod(15) != 1
+# ANCHOR_END: fermat
+
+# ANCHOR: solve
+# every x in 0..<m with a * x == b (mod m), as (first, step): the answers are first,
+# first + step, first + 2 * step, ... Gives () when there are none.
+fn solveLinear(a, b, m) {
+  g = gcd(a, m)
+  if b % g != 0 { return () }
+  step = m // g
+  if step == 1 { return (0, 1) }
+  first = (b // g) * inverse(a // g) mod(step) % step
+  (first, step)
+}
+
+test solveLinear(3, 6, 7) == (2, 7)              # one answer: x = 2
+test solveLinear(4, 6, 10) == (4, 5)             # two answers below 10: x = 4 and x = 9
+test solveLinear(4, 5, 10) == ()                 # even on the left, odd on the right
+test solveLinear(6, 0, 6) == (0, 1)              # anything works
+
+# checked against trying every x
+fn bruteLinear(a, b, m) = [x for x in 0..<m if (a * x - b) % m == 0]
+fn spread(sol, m) = if sol == () { [] } else { range(sol[0], m, sol[1]) }
+test all([(a, b) for a in 0..<12 for b in 0..<12]) { a, b => spread(solveLinear(a, b, 12), 12) == bruteLinear(a, b, 12) }
+# ANCHOR_END: solve

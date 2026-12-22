@@ -1,0 +1,59 @@
+# the same search with three different ideas of "state"
+
+# ANCHOR: yard
+# S start, E exit, # wall, G a gate that opens only if you have picked up the token at T
+yard = "S......
+.......
+..###G#
+.T#..E.
+..#...."
+
+g = grid(yard)
+start = locate(g, 'S')
+
+fn open(p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+# ANCHOR_END: yard
+
+# ANCHOR: small
+# too small: just the position. the search cannot know whether the gate may be used,
+# so it must either always allow it or never
+fn alwaysOpen(p) = open(p)
+fn neverOpen(p) = [q for q in open(p) if g[q] != 'G']
+
+test bfs(start) to { g[it] == 'E' } { alwaysOpen(it) } == 8        # walks through a locked gate
+test bfs(start) to { g[it] == 'E' } { neverOpen(it) } == ()        # gives up on a solvable yard
+# ANCHOR_END: small
+
+# ANCHOR: right
+# just right: (position, do I hold the token?)
+fn moves((p, token)) = [
+  (q, token || g[q] == 'T')
+  for q in open(p)
+  if g[q] != 'G' || token
+]
+
+test bfs((start, false)) to { p, token => g[p] == 'E' } { moves(it) } == 12
+test len(bfs((start, false)) { moves(it) }) == 48
+# ANCHOR_END: right
+
+# ANCHOR: big
+# too big: (position, every cell visited so far). still correct, but two routes to the
+# same cell are now different states, so nothing is ever shared
+fn wander((p, been)) = [
+  (q, been + #[q])
+  for q in open(p)
+  if g[q] != 'G' || locate(g, 'T') in been
+]
+
+fn tooBig(limit) {
+  var frontier = #[(start, #[start])]
+  var total = 1
+  for step in 1..limit {
+    frontier = set([next for s in frontier for next in wander(s)])
+    total += len(frontier)
+  }
+  total
+}
+
+test (tooBig(4), tooBig(8), tooBig(12)) == (72, 1695, 15833)
+# ANCHOR_END: big

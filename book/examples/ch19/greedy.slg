@@ -1,0 +1,45 @@
+# is the greedy rule safe? try to break it
+
+# ANCHOR: model
+# a booking is (start, end) and uses the hall from start up to, not including, end
+fn clash((a, b), (c, d)) = a < d && c < b
+
+test clash((1, 4), (3, 5))
+test !clash((1, 3), (3, 5))
+# ANCHOR_END: model
+
+# ANCHOR: greedy
+# take bookings in the given order, keeping each one that fits with those already kept
+fn keep(ordered) = fold(ordered) from([]) { kept, b =>
+  if any(kept, clash(_, b)) { kept } else { kept + [b] }
+}
+
+# two tempting rules
+fn shortestFirst(bookings) = len(keep(sortBy(bookings) { a, b => b - a }))
+fn earliestEnd(bookings) = len(keep(sortBy(bookings) { a, b => b }))
+
+test shortestFirst([(0, 3), (3, 6), (2, 4)]) == 1
+test earliestEnd([(0, 3), (3, 6), (2, 4)]) == 2
+# ANCHOR_END: greedy
+
+# ANCHOR: brute
+# the truth, slowly: the most bookings that fit, trying each one both in and out
+fn most([], kept) = len(kept)
+fn most([b, ...rest], kept) =
+  if any(kept, clash(_, b)) { most(rest, kept) } else { max(most(rest, kept), most(rest, kept + [b])) }
+
+test most([(0, 3), (3, 6), (2, 4)], []) == 2
+# ANCHOR_END: brute
+
+# ANCHOR: hunt
+# every list of three bookings that start in 0..4 and last 1..3
+slots = [(s, s + n) for s in 0..4 for n in 1..3]
+cases = [[a, b, c] for a in slots for b in slots for c in slots]
+
+# the first case on which a rule disagrees with the truth, or () if there is none
+fn breaks(rule) = find(cases) { rule(it) != most(it, []) }
+
+test len(cases) == 3375
+test breaks(shortestFirst) == [(0, 3), (2, 4), (3, 5)]
+test breaks(earliestEnd) == ()
+# ANCHOR_END: hunt

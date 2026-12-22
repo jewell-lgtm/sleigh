@@ -1,0 +1,125 @@
+# Chapter 23 exercise answers.
+
+# ANCHOR: ex1
+# seats 1..n; the parcel moves k seats on each round
+fn seatAfter(start, k, rounds, n) = (start - 1 + k * rounds) % n + 1
+
+test seatAfter(1, 3, 1, 10) == 4 && seatAfter(9, 3, 1, 10) == 2 && seatAfter(10, 3, 0, 10) == 10
+test seatAfter(4, -3, 2, 10) == 8                # passing the other way
+test seatAfter(7, 3, 10 ** 18, 10) == 7          # 3 * 10**18 is a multiple of 10
+
+# and by simulation
+fn seatSlow(start, k, rounds, n) {
+  var seat = start
+  for _ in 1..rounds {
+    seat = seat + k
+    while seat > n { seat -= n }
+  }
+  seat
+}
+test all(1..10) { s => seatAfter(s, 3, 57, 10) == seatSlow(s, 3, 57, 10) }
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+# ferries as (period, first). All in harbour together at or after `from`, or ().
+fn allIn(ferries, from) {
+  sol = crt(ferries |> map { period, first => (first % period, period) })
+  if sol == () { return () }
+  (r, m) = sol
+  start = max(from, max(ferries |> map { period, first => first }))
+  start + (r - start) % m
+}
+
+ferries = [(12, 5), (18, 11), (30, 17)]
+test allIn(ferries, 0) == 137
+test allIn(ferries, 138) == 137 + 180            # lcm(12, 18, 30) = 180, not 6480
+test allIn([(12, 5), (18, 10)], 0) == ()         # 5 mod 6 against 4 mod 6
+test all([137, 317]) { t => all(ferries) { period, first => (t - first) % period == 0 } }
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# the second at which the bird sings for the k-th time (k counts from 1)
+fn kthSong(start, add, wheel, k) {
+  step = { x => (x * x + add) % wheel }
+  (tail, length) = cycle(iterate(start, step))
+  dial = iterate(start, step) |> take(tail + length)
+  songs = [t for (t, x) in enumerate(dial) if x % 40 == 0]
+  early = songs |> filter { it < tail }
+  late = songs |> filter { it >= tail }
+  if k <= len(early) { return early[k - 1] }
+  if late == [] { return () }
+  left = k - len(early) - 1                      # songs still to skip, all of them in the loop
+  late[left % len(late)] + (left // len(late)) * length
+}
+
+# wheel 601: tail 10, loop 38, sings at 5 and 7, then at 17 and 40 and every 38 after each
+test [kthSong(2, 1, 601, k) for k in 1..7] == [5, 7, 17, 40, 55, 78, 93]
+test kthSong(2, 1, 601, 10 ** 12) == 18_999_999_999_964
+test kthSong(2, 1, 809, 3) == 61
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# the evening is x -> a * x + b. Coat 0 lands on b, and coat 1 on a + b.
+fn recover(whereZero, whereOne, n) = ((whereOne - whereZero) % n, whereZero)
+
+fn apply((a, b), x, n) = (a * x + b) % n
+
+test recover(9, 0, 11) == (2, 9)
+test apply(recover(9, 0, 11), 3, 11) == 4
+# which coat is on hook h: solve a * x + b == h
+fn coatOn((a, b), h, n) = (h - b) * inverse(a) mod(n) % n
+test coatOn((2, 9), 4, 11) == 3
+test all(0..<11) { coatOn((2, 9), apply((2, 9), it, 11), 11) == it }
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+p = 1_000_000_007
+
+fn tables(limit) {
+  fact = scan(1..limit) from(1) { acc, i => acc * i % p }
+  var inv = repeat(1, limit + 1)
+  inv[limit] = inverse(fact[limit]) mod(p)
+  for i in range(limit, 0, -1) {
+    inv[i - 1] = inv[i] * i % p
+  }
+  (fact, inv)
+}
+(fact, inv) = tables(6000)
+fn choose(n, k) = if k < 0 || k > n { 0 } else { fact[n] * inv[k] % p * inv[n - k] % p }
+
+# n identical sweets among k children: stars and bars
+fn share(n, k) = choose(n + k - 1, k - 1)
+
+test share(2, 3) == 6 && share(5, 3) == 21
+test share(5000, 1000) == 835_812_181
+# every child gets at least one: hand those out first
+fn shareFair(n, k) = if n < k { 0 } else { share(n - k, k) }
+test shareFair(5, 3) == 6 && shareFair(2, 3) == 0
+# ANCHOR_END: ex5
+
+# ANCHOR: ex6
+fn dlog(base, target, m) {
+  s = sqrt(m) + 1
+  var baby = [:]
+  var x = target % m
+  for j in 0..<s {
+    baby[x] = j
+    x = x * base % m
+  }
+  giant = pow(base, s) mod(m)
+  var y = giant
+  for i in 1..s {
+    if y in baby { return i * s - baby[y] }
+    y = y * giant % m
+  }
+  ()
+}
+
+# the counter starts at `seed` and is multiplied by 7 at each press:
+#   seed * 7 ** n == shown, so 7 ** n == shown / seed
+fn presses(seed, shown, m) = dlog(7, shown * inverse(seed) mod(m), m)
+
+q = 1_000_003
+test presses(5, 5 * pow(7, 123_456) mod(q) % q, q) == 123_456
+test presses(5, 35, q) == 1
+# ANCHOR_END: ex6
