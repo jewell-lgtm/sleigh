@@ -1,0 +1,12 @@
+.progress-list { list-style: none; padding-left: 0.2em; }
+.progress-list li { margin: 0.25em 0; }
+.progress-list input, .exercise-box, .chapter-done input { margin-right: 0.5em; transform: scale(1.2); }
+.progress-count { font-size: 0.6em; font-weight: normal; opacity: 0.7; margin-left: 0.6em; }
+.progress-count.complete { opacity: 1; color: #2a9d4b; }
+.progress-total { font-size: 1.1em; }
+.progress-bar { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: rgba(128, 128, 128, 0.25); overflow: hidden; }
+.progress-bar span { display: block; height: 100%; background: #2a9d4b; }
+.milestone { border-left: 4px solid rgba(128, 128, 128, 0.5); padding: 0.1em 1em; margin: 1.5em 0; }
+.milestone.reached { border-left-color: #2a9d4b; }
+.milestone-state { font-weight: bold; }
+.chapter-done { margin-top: 3em; padding-top: 1em; border-top: 1px solid rgba(128, 128, 128, 0.4); }

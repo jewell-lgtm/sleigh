@@ -5,7 +5,8 @@ language = "en"
 src = "src"
 
 [output.html]
-additional-js = ["sleigh-highlight.js"]
+additional-js = ["sleigh-highlight.js", "progress.js"]
+additional-css = ["progress.css"]
 no-section-label = false
 
 [output.html.playground]

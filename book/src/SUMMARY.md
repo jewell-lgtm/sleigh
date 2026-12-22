@@ -1,6 +1,7 @@
 # Summary
 
 [Before you start](00-intro.md)
+[Your progress](progress.md)
 
 # Part I: The language
 
