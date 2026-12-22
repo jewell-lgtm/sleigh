@@ -45,3 +45,8 @@ Error messages are short and sometimes blunt. Appendix B lists the ones you will
 - Positions on a grid are `(row, col)`, with rows growing downward, as text is read.
 - `1..5` includes 5. `1..<5` does not. This is worth remembering now.
 - Each chapter ends with exercises. Try them before looking at Appendix D.
+
+## Keeping track
+
+[Your progress](progress.md) lists every chapter, puzzle and exercise with a box to tick, and five milestones that say what you should be able to do by then. Each exercise has the same box beside it in its chapter, and each chapter ends with one for the reading. The ticks are kept by your browser and need no network. Keep to one way of opening the book, since a browser keeps them per address.
+
