@@ -144,7 +144,7 @@ Leave off the end and the range goes on for ever. You cannot turn an endless ran
 {{#include ../examples/ch02/ranges.slg:endless}}
 ```
 
-`find` returns the first item that passes a test. On a finite sequence with no such item it is an error.
+`find` returns the first item that passes a test. On a finite sequence with no such item it returns `()`, the empty value; on an endless one it never returns.
 
 ## Operators on collections
 
@@ -365,7 +365,7 @@ When a puzzle has two parts, returning both as a tuple from `main` is a simple w
 - **A range is not a list.** `(1..3) == [1, 2, 3]` is false. Wrap the range in `list`.
 - **`<` needs two values of the same kind.** `==` does not, and is simply false across kinds.
 - **`flatten` removes one level only.**
-- **`first`, `last`, `min`, `max` and `reduce` fail on an empty sequence**, as `find` does when nothing matches. `sum` of nothing is 0.
+- **`first`, `last`, `min`, `max` and `reduce` fail on an empty sequence.** `sum` of nothing is 0, and `find` with no match gives `()`.
 
 ## Exercises
 

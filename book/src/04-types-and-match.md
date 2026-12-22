@@ -62,6 +62,12 @@ A tuple pattern matches a tuple of the same size, and each position is itself a 
 {{#include ../examples/ch04/match.slg:tuple}}
 ```
 
+A name used twice in one pattern means "the same value again", so equality needs no guard. This works in any pattern, lists included:
+
+```sleigh
+{{#include ../examples/ch04/match.slg:same}}
+```
+
 To branch on two things at once, match on a tuple of them: `match (a, b) { ... }`. It reads better than nested `if`s as soon as there are more than three combinations.
 
 A list pattern matches by length. `[x, y]` is a list of exactly two. Add `...rest` as the last element and it matches that many *or more*, with the remainder bound to `rest`.
@@ -194,6 +200,12 @@ String patterns are patterns, so they work as function parameters too. For two o
 
 ```sleigh
 {{#include ../examples/ch04/strings.slg:params}}
+```
+
+To match a brace itself, escape it: `\{` and `\}`.
+
+```sleigh
+{{#include ../examples/ch04/strings.slg:braces}}
 ```
 
 A string with braces is a pattern *only* in pattern position. Anywhere else, `"temp {t:int}"` is an ordinary string with braces in it; there is no interpolation.
@@ -342,7 +354,7 @@ Match or overloads? Use overloads when each case is a rule that stands alone, as
 
 ## Pitfalls
 
-- **A repeated name is not an equality test.** `case (a, a)` matches any pair and keeps the second value. Write `case (a, b) if a == b`.
+- **A repeated name is an equality test.** `case (a, a)` matches only a pair of equal values. Reusing a name by accident makes a pattern stricter than you meant.
 - **A lower-case name in a pattern always binds.** You cannot match against the value of an existing variable by naming it. `case limit =>` matches everything and shadows `limit`. Use a guard: `case n if n == limit`.
 - **A misspelt constructor is found late.** `case Dupp =>` is "unknown constructor 'Dupp' in a pattern", but only when a value reaches that case. Test every case at least once.
 - **A colon means two things.** After a string pattern it names positional captures; after a name it gives a type.
@@ -354,7 +366,7 @@ Match or overloads? Use overloads when each case is a rule that stands alone, as
 
 1. Using the `Crate` type from this chapter, write `depth(c)`: 0 for a `Toy`, and for a `Pack` one more than its deeper side.
 2. A walk is given one step per line, as `north 3` or in short form `N3`, likewise for south, east and west, or as the single word `rest`. Write `walk(text)`, the Manhattan distance from start to finish. Tuples add as vectors, and `manhattan` takes one.
-3. Write `squash(xs)`, which collapses each run of equal neighbours to a single element: `[1, 1, 2, 2, 2, 1]` becomes `[1, 2, 1]`. Use list patterns and a guard.
+3. Write `squash(xs)`, which collapses each run of equal neighbours to a single element: `[1, 1, 2, 2, 2, 1]` becomes `[1, 2, 1]`. Use list patterns.
 4. For the tally engine, count how many instructions of a program jam. A function `needs(op)` giving the stack size each instruction requires is a good start; `scan` gives you the stack before each step.
 5. Write `deepSum(x)`, the sum of every int anywhere inside a value built from ints, lists and tuples nested to any depth. Anything else counts as 0.
 

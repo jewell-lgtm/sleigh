@@ -93,7 +93,7 @@ As a variable:
 ```
 
 ```text
-error in main: unknown constructor 'Limit' in a pattern
+error in main: line 2: unknown constructor 'Limit' in a pattern
 ```
 
 The left of `=` is a pattern, and a capitalised name in a pattern is a constructor to match against. No type declares `Limit`. A misspelt constructor in a `case` or a parameter list gives the same message, which is how you will usually meet it.
@@ -140,17 +140,17 @@ error in main: line 3: cannot order a bool against a int with < (comparisons do 
 {{#include ../examples/gotchas/syntax.slg:chain}}
 ```
 
-### A repeated name in a pattern
+### A name in a `case` binds, it does not compare
 
 ```sleigh
-{{#include ../examples/gotchas/broken-repeat-name.txt}}
+{{#include ../examples/gotchas/broken-case-name.txt}}
 ```
 
 ```text
-same
+at the limit
 ```
 
-**Silent.** Using a name twice in a pattern does not ask for the two parts to be equal. Each use simply binds the name again, so `(a, a)` matches every pair. For the same reason `case limit`, where `limit` is a variable you already have, does not compare against it: it binds a fresh `limit` and matches anything. Equality in a pattern is a guard.
+**Silent.** `case limit` does not test against the variable `limit` you already have. A lower-case name in a pattern is a new binding that matches anything, here 7, and hides the outer name inside that case. To compare with a value you hold, use a guard. (A name used *twice within one pattern* is different: `case (a, a)` does require the two parts to be equal.)
 
 ```sleigh
 {{#include ../examples/gotchas/syntax.slg:repeatname}}
@@ -218,7 +218,7 @@ false
 {{#include ../examples/gotchas/syntax.slg:braces}}
 ```
 
-The reverse also bites: in a pattern, every `{` starts a capture, so a pattern cannot contain a literal brace. `replace` the braces out of the text first.
+The reverse also bites: in a pattern, every `{` starts a capture. To match a real brace in the text, write `\{` and `\}`, as `point` does above.
 
 ### `+` does not convert to a string
 
@@ -447,7 +447,7 @@ error in main: line 1: cannot materialize an infinite sequence (use nth, take or
 
 This prints nothing and never returns. Stop it with ctrl-c.
 
-`cycle` looks for the first state that comes round again, and `nth` with a huge index counts on finding one. If the state includes anything that only ever grows (a step counter, a running total, a log) no state ever repeats, and both keep going, remembering every state as they do, until memory runs out. Leave the growing part out of the state, or bound the walk yourself.
+`cycle` looks for the first state that comes round again, and `nth` with a huge index counts on finding one. If the state includes anything that only ever grows (a step counter, a running total, a log) no state ever repeats and both simply keep stepping. Memory stays flat, so nothing crashes: it just never answers. Leave the growing part out of the state, or bound the walk yourself.
 
 ```sleigh
 {{#include ../examples/gotchas/values.slg:cycle}}
@@ -469,36 +469,20 @@ A `match` with no fitting case stops the program and shows the value. This is us
 {{#include ../examples/gotchas/values.slg:nocase}}
 ```
 
-### `find` on a list with no match
+### `max`, `min`, `first` and `last` of nothing
 
 ```sleigh
-{{#include ../examples/gotchas/broken-find.txt}}
+{{#include ../examples/gotchas/broken-empty.txt}}
 ```
 
 ```text
-error in main: line 1: find: nothing matched
+error in main: line 3: max of an empty collection
 ```
 
-The searches (`bfs ... to`, `path`, `dijkstra ... to`) return `()` when there is nothing to find. `find` does not: on a finite collection, no match is an error, and on an endless one it never returns. `max`, `min`, `first` and `last` of something empty are errors too (`max of an empty collection`). Check before you ask.
+The searches (`bfs ... to`, `path`, `dijkstra ... to`) and `find` give `()` when there is nothing to find. `max`, `min`, `first` and `last` do not: an empty collection is an error (`first of empty collection`). It usually means a filter removed more than you expected. Check for empty, or make sure something is always there. And remember that `find` on an *endless* sequence with no match never returns at all.
 
 ```sleigh
 {{#include ../examples/gotchas/values.slg:find}}
-```
-
-### `take` and `drop` on a string give chars
-
-```sleigh
-{{#include ../examples/gotchas/broken-string-take.txt}}
-```
-
-```text
-false
-```
-
-**Silent.** The sequence functions treat a string as a sequence of chars and hand back a list: `take("sleigh", 3)` is `['s', 'l', 'e']`, which is not equal to any string. A slice keeps a string a string. Otherwise `join` the chars back together.
-
-```sleigh
-{{#include ../examples/gotchas/values.slg:stringtake}}
 ```
 
 ### A block over a map gets (key, value)
@@ -622,11 +606,11 @@ joined
     line 5: no overload of 'pairs' matches ([1, 2])
 ```
 
-There are two kinds of built-in function and they behave differently when you reuse the name. Most are native. A function of yours with a native one's name *adds* overloads: yours are tried first, and a call that fits none of them falls through to the original. The grid and search functions, and a few others, are written in Sleigh in the prelude, and a definition of yours *replaces* the prelude's completely. Nothing warns you which kind you have hit.
+There are two kinds of built-in function and they behave differently when you reuse the name. Most are native. A function of yours with a native one's name *adds* overloads: yours are tried first, and a call that fits none of them falls through to the original. The grid and search functions, and a few others, are written in Sleigh in the prelude, and in your code a definition of yours *replaces* the prelude's completely. Nothing warns you which kind you have hit.
 
 The prelude names are `pairs`, `sumBy`, `grid`, `dims`, `neighbors4`, `neighbors8`, `turnLeft`, `turnRight`, `findAll`, `locate`, `showGrid`, `bfs`, `bfsFrom`, `path`, `floodfill`, `components`, `dfs`, `toposort`, `dijkstra`, `cheapestPath`, `astar`, `bisect` and `crt`, plus the values `north`, `east`, `south`, `west`, `dirs4` and `dirs8`.
 
-Values are subtler:
+The same goes for the values:
 
 ```sleigh
 {{#include ../examples/gotchas/broken-prelude.txt}}
@@ -636,19 +620,7 @@ Values are subtler:
 ([(1, 2), (2, 3)], (0, 1), (-1, 0))
 ```
 
-**Silent.** Your `north` is what your own code sees from then on, but `dirs4`, and so `neighbors4`, were built from the original before your program loaded. The two now disagree.
-
-Replacing a prelude function can also break the prelude from inside:
-
-```sleigh
-{{#include ../examples/gotchas/broken-prelude-search.txt}}
-```
-
-```text
-error in main: line 108: keys of str
-```
-
-`floodfill` is written in terms of `bfs`, and now calls yours. The line number is a line of the prelude, not of your file, which is the clue. Pick names of your own.
+**Silent.** Your `pairs` and your `north` are what your own code sees from then on. The prelude keeps its own private copies, so `dirs4`, `neighbors4`, `floodfill` and the rest go on working exactly as before, which also means they do not agree with your `north`. Nothing breaks. You have only lost the original under that name, and confused the next reader. Pick names of your own.
 
 ```sleigh
 {{#include ../examples/gotchas/functions.slg:prelude}}

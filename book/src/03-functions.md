@@ -36,7 +36,7 @@ A parameter can also be a pattern that takes its argument apart:
 {{#include ../examples/ch03/define.slg:patterns}}
 ```
 
-`[a, b, ...rest]` matches a list of two or more items and binds the remainder to `rest`. `[]` matches only the empty list, and `[a, b]` only a list of exactly two.
+`[a, b, ...rest]` matches a list of two or more items and binds the remainder to `rest`. `[]` matches only the empty list, and `[a, b]` only a list of exactly two. A name used twice in one pattern must stand for equal values both times.
 
 When no clause fits, the call fails with a message naming the arguments, such as `no overload of 'legs' matches (3, 4)`. A call with the wrong number of arguments gets the same message.
 
@@ -258,7 +258,7 @@ You do not declare how tightly a new operator binds. Sleigh reads it off the ope
 anything else
 ```
 
-All of them group from the left.
+All of them group from the left. The one exception to the table is the built-in power operator `**`, which binds tighter than `*` and groups from the right; an operator of your own that starts with `*` sits level with `*`.
 
 ```sleigh
 {{#include ../examples/ch03/operators.slg:precedence}}
@@ -278,13 +278,13 @@ Most of the standard library is built into the interpreter. Defining a function 
 
 So give such a clause a typed parameter or a pattern. `fn first(xs) = ...` with a plain name matches every call, and since the library calls `first` itself (the grid function `locate` does), it changes behaviour you did not mean to touch.
 
-The rest of the library, the grid and search functions and a few helpers such as `pairs`, is written in Sleigh in a file called the prelude. Defining one of those names replaces the prelude's definition completely, every clause of it.
+The rest of the library, the grid and search functions and a few helpers such as `pairs`, is written in Sleigh in a file called the prelude. Defining one of those names replaces the prelude's definition, every clause of it, for the calls in your own file. The prelude's functions go on calling the original, so nothing inside the library changes.
 
 ```sleigh
 {{#include ../examples/ch03/override.slg:replace}}
 ```
 
-The reference appendix says which functions are which. If a library function starts misbehaving, check that you have not given something of your own the same name.
+The reference appendix says which functions are which. If a call to a library function starts misbehaving, check that you have not given something of your own the same name.
 
 ## A puzzle: the dough machine
 
@@ -345,7 +345,7 @@ Adding a new kind of step to this solution is one line, which is the benefit of 
 - **`_` only works inside call arguments,** and each `_` is a separate parameter.
 - **No trailing block in the head of `if`, `while`, `for` or `match`.** Put the function inside the brackets.
 - **Do not name things with a leading capital.** Capitalised names are types and their constructors.
-- **Your function can collide with the library's.** A clause with plain parameters hides a built-in of the same name, and any definition replaces a prelude function entirely. Check the reference appendix before calling something `count` or `pairs`.
+- **Your function can collide with the library's.** A clause with plain parameters hides a built-in of the same name, inside the library too, and any definition of a prelude name hides the prelude's function from your own code. Check the reference appendix before calling something `count` or `pairs`.
 - **An operator clause with plain names on both sides overrides the built-in operator for every value.**
 - **`memo` assumes the same arguments always give the same result.** A memoised function that reads something that changes will return stale answers.
 - **`[x, ...rest]` recursion is quadratic.** Fine for short lists only.

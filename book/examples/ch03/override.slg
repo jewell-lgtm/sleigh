@@ -10,8 +10,15 @@ test sign(-5) == -1 && sign(0) == 0
 # ANCHOR: replace
 # pairs is written in Sleigh, in the prelude, where it gives every unordered pair:
 #   pairs([1, 2, 3]) would be [(1, 2), (1, 3), (2, 3)]
-# defining it here replaces that definition outright
+# defining it here replaces that definition for this file's own calls
 fn pairs(xs) = [(a, b) for [a, b] in windows(xs, 2)]
 
 test pairs([1, 2, 3]) == [(1, 2), (2, 3)]
+
+# the prelude's findAll searches a grid; this one searches a string
+fn findAll(text, ch) = [i for (i, c) in enumerate(text) if c == ch]
+
+test findAll("banana", 'n') == [2, 4]
+# locate is a prelude function that calls findAll: it still gets the prelude's own
+test locate(grid("ab\ncd"), 'd') == (1, 1)
 # ANCHOR_END: replace

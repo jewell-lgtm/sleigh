@@ -291,7 +291,7 @@ Twenty-eight sacks have 268 million subsets. The split version handles two halve
 {{#include ../examples/ch17/numeric.slg:find}}
 ```
 
-`find` over `1..` tries 1, 2, 3 and so on, so the cost is the answer times the cost of one test. That is fine when the answer is in the thousands. If nothing ever matches it runs for ever, so be sure something will. On a finite list, `find` with no match is an error (`find: nothing matched`), not `()`.
+`find` over `1..` tries 1, 2, 3 and so on, so the cost is the answer times the cost of one test. That is fine when the answer is in the thousands. If nothing ever matches it runs for ever, so be sure something will. On a finite list, `find` with no match gives `()`.
 
 When the test is monotone, false up to some point and true from then on, do not walk. `bisect` halves the range each time:
 

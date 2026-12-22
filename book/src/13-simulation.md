@@ -54,7 +54,7 @@ When the state is just an accumulator fed from a list, you do not need `iterate`
 {{#include ../examples/ch13/steps.slg:scan}}
 ```
 
-The result has one more item than the input, because it begins with the starting value. That makes the index of an entry the number of moves made so far. `find` on a list is an error if nothing matches, so test with `any` first when a match is not guaranteed.
+The result has one more item than the input, because it begins with the starting value. That makes the index of an entry the number of moves made so far. `find` on a list gives `()` if nothing matches.
 
 ## The billion-step trick
 
@@ -66,7 +66,7 @@ A step function is deterministic. So if the state at one moment equals the state
 
 `cycle(seq)` runs an `iterate` sequence until a state repeats and returns (lead, period): the index at which the loop is first entered, and the loop's length. State 5 is the same as states 33, 61 and so on.
 
-`nth` does this for you. It remembers every state on the way, and when one comes round again it jumps straight to the answer.
+`nth` does this for you. It finds the loop as it steps, and then jumps straight to the answer.
 
 ```sleigh
 {{#include ../examples/ch13/cycles.slg:nth}}
@@ -74,13 +74,13 @@ A step function is deterministic. So if the state at one moment equals the state
 
 So for "what is the state after a quadrillion steps", write the step, write `|> nth(1e15)`, and you are done, provided the states do repeat. `1e15` is an exact integer in Sleigh, not a float.
 
-There is no magic in it. This is the whole method:
+There is no magic in it. This is the idea, in its plainest form:
 
 ```sleigh
 {{#include ../examples/ch13/cycles.slg:by_hand}}
 ```
 
-It costs one map entry per distinct state. That is the price of `nth` and `cycle` too: they are only as cheap as the lead-in and loop are short.
+This version costs one map entry per distinct state. `nth` and `cycle` find the same two numbers without storing the states, by keeping a single earlier state to compare against, so their memory stays flat. Their time does not: they still have to walk the lead-in and the loop, and are only as quick as those are short.
 
 ## More than the nth state
 
@@ -331,9 +331,7 @@ It must stop: snow only ever moves to the right, and there is a finite amount of
 
 **Speed.** The interpreter does roughly a million simple steps a second, and fewer when each step builds a list or a string. Ten million steps is a wait. A hundred million is a sign that you have missed the trick. Estimate before you run.
 
-**Memory.** `nth` and `cycle` keep every state they pass, so that they can recognise a repeat. A few hundred thousand small states is fine. If you know the run is short of repeating and merely long, use a loop with one `var`.
-
-**Never repeating.** `cycle` on a sequence that never repeats does not return, and neither does `nth` with a huge index. If a run seems stuck, `take(50)` and look at the states. Usually a counter has crept in.
+**Never repeating.** `cycle` on a sequence that never repeats does not return, and neither does `nth` with a huge index. They use no more memory as they go, so nothing will stop them but you. If a run seems stuck, `take(50)` and look at the states. Usually a counter has crept in.
 
 **Off by one.** `nth(n)` is the state after n steps; `take(n)` stops one short of it. "After the 10th round" and "during the 10th round" are different states. Check against the worked example in the puzzle text before trusting a large answer.
 

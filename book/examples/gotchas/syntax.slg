@@ -63,6 +63,9 @@ fn steps(line) = match line {
 }
 test steps("move 3") == 3
 test join(["n=", 5, ", xs=", [1, 2]]) == "n=5, xs=[1, 2]"
+
+fn point("\{{x:int},{y:int}\}") = (x, y)         # \{ and \} are the braces themselves
+test point("{3,-4}") == (3, -4)
 # ANCHOR_END: braces
 
 # ANCHOR: tuplepattern
@@ -82,18 +85,19 @@ test sort([2, "b", 1, "a"]) == [1, 2, "a", "b"]  # and sorting mixed kinds is al
 # ANCHOR_END: chain
 
 # ANCHOR: repeatname
-fn same(pair) = match pair {
-  case (a, b) if a == b => "same"
-  case _ => "different"
-}
-test same((1, 2)) == "different" && same((2, 2)) == "same"
-
-# comparing with a value you already hold is a guard too
+# comparing with a value you already hold is a guard
 fn atLimit(n, limit) = match n {
   case v if v == limit => "at the limit"
   case _ => "not at the limit"
 }
 test atLimit(3, 3) == "at the limit" && atLimit(7, 3) == "not at the limit"
+
+# a name used twice inside one pattern does compare
+fn same(pair) = match pair {
+  case (a, a) => "same"
+  case _ => "different"
+}
+test same((1, 2)) == "different" && same((2, 2)) == "same"
 # ANCHOR_END: repeatname
 
 # ANCHOR: underscore

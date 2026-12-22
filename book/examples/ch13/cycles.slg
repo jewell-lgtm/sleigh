@@ -18,7 +18,7 @@ test seq |> nth(5 + (1e15 - 5) % 28) == 420
 # ANCHOR_END: nth
 
 # ANCHOR: by_hand
-# what cycle() does: remember when each state was first seen
+# the plain way to find a loop: remember when each state was first seen
 fn findCycle(start, step) {
   var seen = [:]
   var s = start

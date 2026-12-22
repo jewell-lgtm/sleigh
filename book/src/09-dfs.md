@@ -242,14 +242,19 @@ function.
 Pass it the nodes you want built. It follows the dependencies itself, so the final product alone
 is enough.
 
-It assumes there is no cycle and does not check. Given one, it returns an order that cannot be
-correct, without complaint:
+No such order exists if the dependencies contain a cycle, and `toposort` refuses one. On `loopy`
+from the previous section the program stops with:
 
-```sleigh
-{{#include ../examples/ch09/cycles.slg:silent}}
+```text
+toposort: there is a cycle through paint
 ```
 
-If the input might be cyclic, run `findCycle` first.
+The message names one node on the cycle. To get the whole cycle, or to carry on instead of
+stopping, call `findCycle` first:
+
+```sleigh
+{{#include ../examples/ch09/cycles.slg:guard}}
+```
 
 ### Smallest available first
 
@@ -270,7 +275,9 @@ Both this and the `toposort` result are valid orders, but only this one is guara
 with `cushion`.
 
 The last test shows a bonus. Nodes on a cycle never reach a count of zero, so they never enter the
-order. If the result is shorter than the input, there was a cycle.
+order. If the result is shorter than the input, there was a cycle. When a cycle means the input is
+broken, say so at that point with `fail("cycle in dependencies")`, which stops the program with
+your message.
 
 ## Backtracking
 
@@ -387,7 +394,8 @@ can turn hours into seconds. Measure with the counter rather than guessing.
   global stays at zero. Write `calls += 1`.
 - **Counting paths on a graph with a cycle.** The plain recursion never returns. If you are not
   sure the input is acyclic, test it with `findCycle`.
-- **Trusting `toposort` on cyclic input.** It returns an answer regardless.
+- **`toposort` on cyclic input.** It stops with an error. If a cycle is a legitimate input, look
+  for it with `findCycle` before sorting.
 - **Expecting a particular order from `dfs` or `toposort`.** Both follow the order in which your
   block lists neighbours. When the puzzle specifies a tie-break, use Kahn's algorithm with a heap.
 - **`return` in a block.** It leaves the whole enclosing `fn`. That is what you want for "stop at

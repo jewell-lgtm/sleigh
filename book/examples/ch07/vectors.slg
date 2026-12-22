@@ -10,6 +10,8 @@ test -p == (-2, -5)
 test manhattan(p, (0, 0)) == 7
 test manhattan((3, -4)) == 7             # one argument: distance from the origin
 test sum([(1, 2), (3, 4), (5, 6)]) == (9, 12)
+test abs((3, -4)) == (3, 4) && sign((3, -4)) == (1, -1)
+test sign((6, 1) - (2, 5)) == (1, -1)        # the diagonal step from (2, 5) towards (6, 1)
 # ANCHOR_END: arith
 
 # ANCHOR: compass

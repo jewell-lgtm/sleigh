@@ -27,7 +27,7 @@ test walk("north 3\nE4\nrest\nS1\nwest 10") == 8
 
 # ANCHOR: ex3
 fn squash(xs) = match xs {
-  case [a, b, ...rest] if a == b => squash([b] + rest)
+  case [a, a, ...rest] => squash([a] + rest)
   case [a, ...rest] => [a] + squash(rest)
   case [] => []
 }

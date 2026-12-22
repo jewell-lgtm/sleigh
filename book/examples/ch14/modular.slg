@@ -34,6 +34,7 @@ fn powMod(b, e, m) {
 }
 
 test powMod(3, 200, 1000) == pow(3, 200) % 1000
+test 3 ** 200 % 1000 == pow(3, 200) mod(1000)      # ** is pow as an operator
 test powMod(7, pow(10, 30), 1_000_000_007) == pow(7, pow(10, 30)) mod(1_000_000_007)
 test pow(2, pow(10, 30)) mod(pow(10, 10)) == 1787109376
 # ANCHOR_END: powmod

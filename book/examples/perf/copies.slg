@@ -14,7 +14,7 @@ fn append(n) {
 fn rebuild(n) {
   var xs = []
   for i in 0..<n {
-    xs = xs + [i]              # builds a new list from the old one
+    xs = xs + [i]              # the same thing spelt out: also in place
   }
   len(xs)
 }

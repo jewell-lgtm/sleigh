@@ -85,7 +85,7 @@ Look at what the example exercises. The second order solves to `35/8` and `85/16
 
 ## Vectors
 
-Tuples are vectors: `+` and `-` work element by element, and `*` and `/` scale by a number. Division is exact here too, so the components may come out as fractions.
+Tuples are vectors: `+` and `-` work element by element, and `*` and `/` scale by a number. Division is exact here too, so the components may come out as fractions. `abs` and `sign` apply to each component.
 
 ```sleigh
 {{#include ../examples/ch15/vectors.slg:ops}}

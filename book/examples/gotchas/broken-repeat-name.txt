@@ -1,5 +1,0 @@
-fn same(pair) = match pair {
-  case (a, a) => "same"
-  case _ => "different"
-}
-fn main() = same((1, 2))

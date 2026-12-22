@@ -76,7 +76,7 @@ The exact version squares the tally every round, so its length doubles: twelve r
 
 ### Powers
 
-`pow(b, e)` is exact and therefore only usable for modest exponents. `pow(b, e) mod(m)` reduces as it goes and takes an exponent of any size. The method is square-and-multiply: `b` to the power `e` is the square of `b` to the power `e // 2`, times one more `b` if `e` is odd, so the work is one step per bit of the exponent.
+`pow(b, e)`, also written `b ** e`, is exact and therefore only usable for modest exponents. `pow(b, e) mod(m)` reduces as it goes and takes an exponent of any size. The method is square-and-multiply: `b` to the power `e` is the square of `b` to the power `e // 2`, times one more `b` if `e` is odd, so the work is one step per bit of the exponent.
 
 ```sleigh
 {{#include ../examples/ch14/modular.slg:powmod}}
@@ -124,7 +124,7 @@ That is the builtin, `crt`, almost line for line. It returns the smallest non-ne
 {{#include ../examples/ch14/crt.slg:builtin}}
 ```
 
-`crt` insists on moduli without common factors and fails with "has no inverse" otherwise. For those inputs use the stepping search, or the general merge from the exercises.
+`crt` also accepts moduli that share factors. Then an answer need not exist: `t % 4 == 1` makes `t` odd and `t % 6 == 4` makes it even. In that case `crt` returns `()`, and otherwise the combined modulus is the lcm rather than the product. `merge2` above cannot do this, because `m1` has no inverse modulo `m2` when they share a factor; the exercises ask for the general merge.
 
 If the puzzle wants the first solution at or after some moment rather than the first of all, wrap once more:
 
@@ -407,17 +407,17 @@ A hash is the opposite case. "Find the first number whose MD5, appended to a key
 ## Pitfalls
 
 - `&` and `|` need brackets next to a comparison: `(mask & 1) == 1`.
-- `pow(b, e)` with a large `e` tries to build the whole number. Add `mod(m)` whenever you only need a remainder.
+- `pow(b, e)` or `b ** e` with a large `e` tries to build the whole number. Add `mod(m)` whenever you only need a remainder.
 - `/` gives an exact fraction. For whole-number formulas such as `n * (n + 1) // 2`, use `//`.
 - Reducing modulo `m` preserves `+`, `-` and `*`, and divisibility by factors of `m`. It does not preserve `<`, `//`, or bit operations.
-- `crt` and `inverse` need coprime inputs. If the input is not guaranteed to be coprime, test with `gcd` before trusting the result.
+- `inverse(a) mod(m)` is an error unless `gcd(a, m) == 1`. `crt` returns `()` when the conditions contradict each other, which can only happen when moduli share a factor: check for it before taking the result apart.
 - Taking the lcm of cycle lengths is only right when all cycles are in phase at time zero. With offsets it is a CRT problem.
 - `digits` ignores the sign, and `base` gives lower-case letters.
 
 ## Exercises
 
 1. On a ring of `n` positions, write `forward(a, b, n)`, the number of steps forward from `a` to `b`, and `shortest(a, b, n)`, the fewest steps in either direction. They should work when `a` or `b` is far outside `0..<n`.
-2. Write `crtAny(pairs)` that accepts moduli with common factors. It should return `(x, lcm of the moduli)`, or `()` when the conditions contradict each other. Hint: two conditions are compatible exactly when their remainders agree modulo the gcd of their moduli.
+2. `crt` copes with moduli that share factors. Write your own `crtAny(pairs)` that does the same. It should return `(x, lcm of the moduli)`, or `()` when the conditions contradict each other. Hint: two conditions are compatible exactly when their remainders agree modulo the gcd of their moduli.
 3. A row of plants is numbered from 1. One sprinkler reaches every 4th plant, another every 6th, a third every 10th. How many of the first 10^18 plants get wet? Write it for any list of sprinklers.
 4. In The Tile Orders, what is the smallest order that can be laid in at least 50 different shapes?
 5. A culture triples every minute and then loses 5 cells. It starts with 4. How many cells, modulo 1000000007, are there after 10^15 minutes?

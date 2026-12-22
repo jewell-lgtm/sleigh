@@ -37,6 +37,10 @@ big = [(1, 1_000_000_007), (2, 998_244_353), (3, 1_000_000_009)]
 (x, m) = crt(big)
 test m == 1_000_000_007 * 998_244_353 * 1_000_000_009
 test all(big) { r, n => x % n == r }
+
+# moduli that share a factor: the combined modulus is their lcm, and () means no answer
+test crt([(2, 4), (4, 6)]) == (10, 12)
+test crt([(1, 4), (4, 6)]) == ()
 # ANCHOR_END: builtin
 
 # ANCHOR: after

@@ -34,7 +34,13 @@ Every binary operator has an assigning form: `+=`, `-=`, `*=`, `/=`, `//=`, `%=`
 {{#include ../examples/ch05/vars.slg:ops}}
 ```
 
-These forms require a `var`. Using one on a plain binding is an error that tells you what to do: "cannot update 'x': declare it with `var x = ...` first". That makes `+=` safer than `=`, which would have quietly bound a new name.
+On a `var`, writing the update out in full is the same operation: `xs = xs + [x]` appends in place and does not copy the list.
+
+```sleigh
+{{#include ../examples/ch05/vars.slg:longway}}
+```
+
+The short forms require a `var`. Using one on a plain binding is an error that tells you what to do: "cannot update 'x': declare it with `var x = ...` first". That makes `+=` safer than `=`, which would have quietly bound a new name.
 
 ### Global vars
 
@@ -176,7 +182,7 @@ A function cannot `push` onto its parameter at all, since a parameter is not a `
 
 For puzzles this removes a whole class of bug. Keeping the previous generation of a grid while you build the next is `prev = grid`. Pushing a state into a queue stores that state, not a reference to something you are about to change.
 
-The cost model is simple. A copy is free until one side is modified. An in-place update is fast when nothing else holds the collection, and copies the whole thing once when something does. So a loop that does `seen += #[x]` is cheap, and a loop that saves a snapshot of a large map on *every* pass and then modifies it pays for a full copy each time. Take snapshots when you need them, not by habit.
+The cost model is simple. A copy is free until one side is modified. An in-place update is fast when nothing else holds the collection, and copies the whole thing once when something does. So a loop that does `seen += #[x]` is cheap, and a loop that saves a snapshot of a large map on *every* pass and then modifies it pays for a full copy each time. Take snapshots when you need them, not by habit. The same goes for `fold`: an accumulator built with `acc + [x]` in the block is a new list each time, so collecting a long list that way is quadratic where a `var` and `push` are linear.
 
 ## Closures over vars
 
