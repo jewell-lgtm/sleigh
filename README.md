@@ -258,7 +258,7 @@ A function you define replaces a prelude function of the same name.
 
 ## Editor support
 
-`sleigh lsp` is a language server on stdin/stdout: syntax errors as you type, failing tests on their lines when you save (run in a child process with a 5 second limit), hover, go to definition (your file, then the prelude), completion, signature help, document symbols, references and highlights. It works per file and by name; there is no type analysis. Built-in docs come from the book's reference tables, embedded at build time.
+`sleigh lsp` is a language server on stdin/stdout: syntax errors as you type, failing tests on their lines when you save (run in a child process with a 5 second limit), hover, go to definition (your file, then the prelude), completion, signature help, document symbols, references, highlights, rename (a local within its fn, a fn or global across the file) and selection ranges (expand selection by scope). It works per file and by name; there is no type analysis. Built-in docs come from the book's reference tables, embedded at build time.
 
 Neovim 0.11+:
 

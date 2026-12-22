@@ -347,6 +347,74 @@ fn occurrences(text: &str, name: &str) -> Vec<(usize, usize)> {
     }
 }
 
+type Pos = (usize, usize);
+
+/// Ever larger spans around a position, innermost first: the word, the string, each pair of
+/// brackets (contents, then with the brackets), the line, the top-level item, the file.
+fn selection_chain(lines: &[String], at: Pos) -> Vec<(Pos, Pos)> {
+    let mut cands: Vec<(Pos, Pos)> = Vec::new();
+    let text = lines.get(at.0).map(String::as_str).unwrap_or("");
+    if let Some((w, start)) = word_at(text, at.1) {
+        cands.push(((at.0, start), (at.0, start + w.chars().count())));
+    }
+    // brackets and strings, skipping comments
+    let mut stack: Vec<Pos> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let cs: Vec<char> = line.chars().collect();
+        let mut j = 0;
+        while j < cs.len() {
+            match cs[j] {
+                '#' => break,
+                q @ ('"' | '\'') => {
+                    let open = j;
+                    j += 1;
+                    while j < cs.len() && cs[j] != q {
+                        j += if cs[j] == '\\' { 2 } else { 1 };
+                    }
+                    // an apostrophe with no partner on the line is not a char literal
+                    if j >= cs.len() {
+                        j = if q == '"' { cs.len() } else { open };
+                    } else {
+                        cands.push(((i, open + 1), (i, j)));
+                        cands.push(((i, open), (i, j + 1)));
+                    }
+                }
+                '(' | '[' | '{' => stack.push((i, j)),
+                ')' | ']' | '}' => {
+                    if let Some(open) = stack.pop() {
+                        cands.push(((open.0, open.1 + 1), (i, j)));
+                        cands.push((open, (i, j + 1)));
+                    }
+                }
+                _ => {}
+            }
+            j += 1;
+        }
+    }
+    let indent = text.chars().take_while(|c| c.is_whitespace()).count();
+    cands.push(((at.0, indent), (at.0, text.trim_end().chars().count())));
+    let starts_item = |l: &String| l.chars().next().is_some_and(|c| !c.is_whitespace() && !"})]".contains(c));
+    let from = (0..=at.0.min(lines.len().saturating_sub(1))).rev().find(|i| starts_item(&lines[*i])).unwrap_or(0);
+    let mut to = (at.0 + 1..lines.len()).find(|i| starts_item(&lines[*i])).unwrap_or(lines.len());
+    while to > from + 1 && lines[to - 1].trim().is_empty() {
+        to -= 1;
+    }
+    let eol = |i: usize| (i, lines.get(i).map_or(0, |l| l.chars().count()));
+    cands.push(((from, 0), eol(to.saturating_sub(1))));
+    cands.push(((0, 0), eol(lines.len().saturating_sub(1))));
+
+    cands.retain(|(a, b)| *a <= at && at <= *b && a < b);
+    cands.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+    let mut chain: Vec<(Pos, Pos)> = Vec::new();
+    for c in cands {
+        match chain.last() {
+            Some(last) if !(c.0 <= last.0 && last.1 <= c.1 && c != *last) => {}
+            _ => chain.push(c),
+        }
+    }
+    chain
+}
+
 // ---------- the server ----------
 
 struct Doc {
@@ -630,6 +698,72 @@ impl Server {
         )
     }
 
+    /// Rename within this file. A local is renamed inside its own top-level item only; a fn, type
+    /// or global everywhere. Names the file does not define (built-ins, the prelude) are refused.
+    fn rename(&self, p: &J) -> J {
+        let Some((doc, word, line, _)) = self.cursor(p) else { return J::Null };
+        let new = p["newName"].as_str().unwrap_or("");
+        if !Regex::new(r"^[A-Za-z_]\w*$").unwrap().is_match(new) {
+            return J::Null;
+        }
+        let starts_item = |l: &String| l.chars().next().is_some_and(|c| !c.is_whitespace() && !"})]#".contains(c));
+        let tops = top_defs(&doc.lines, &word);
+        let local = local_def(&doc.lines, &word, line).filter(|d| {
+            let l = &doc.lines[d.line];
+            if tops.iter().any(|t| t.line == d.line && t.col == d.col) {
+                return false;
+            }
+            l.starts_with(char::is_whitespace) || Regex::new(r"^(?:memo\s+)?(?:fn|for|test|while|if)\b").unwrap().is_match(l)
+        });
+        let (from, to) = if local.is_some() {
+            let from = (0..=line).rev().find(|i| starts_item(&doc.lines[*i])).unwrap_or(0);
+            let to = (line + 1..doc.lines.len()).find(|i| starts_item(&doc.lines[*i])).unwrap_or(doc.lines.len());
+            (from, to)
+        } else if !tops.is_empty() {
+            (0, doc.lines.len())
+        } else {
+            return J::Null;
+        };
+        let len = word.chars().count();
+        let edits: Vec<J> = occurrences(&doc.lines.join("\n"), &word)
+            .into_iter()
+            .filter(|(l, _)| (from..to).contains(l))
+            .map(|(l, c)| json!({"range": range(&doc.lines, l, c, len), "newText": new}))
+            .collect();
+        let uri = p["textDocument"]["uri"].as_str().unwrap_or("");
+        json!({"changes": {uri: edits}})
+    }
+
+    fn selection_ranges(&self, p: &J) -> J {
+        let Some(doc) = p["textDocument"]["uri"].as_str().and_then(|u| self.docs.get(u)) else { return J::Null };
+        let to_json = |(l, c): Pos| {
+            let text = doc.lines.get(l).map(String::as_str).unwrap_or("");
+            json!({"line": l, "character": char_to_utf16(text, c)})
+        };
+        let empty = Vec::new();
+        J::Array(
+            p["positions"]
+                .as_array()
+                .unwrap_or(&empty)
+                .iter()
+                .map(|pos| {
+                    let line = pos["line"].as_u64().unwrap_or(0) as usize;
+                    let text = doc.lines.get(line).map(String::as_str).unwrap_or("");
+                    let col = utf16_to_char(text, pos["character"].as_u64().unwrap_or(0) as usize);
+                    let mut node = J::Null;
+                    for (a, b) in selection_chain(&doc.lines, (line, col)).into_iter().rev() {
+                        let range = json!({"start": to_json(a), "end": to_json(b)});
+                        node = if node.is_null() { json!({"range": range}) } else { json!({"range": range, "parent": node}) };
+                    }
+                    if node.is_null() {
+                        node = json!({"range": {"start": pos, "end": pos}});
+                    }
+                    node
+                })
+                .collect(),
+        )
+    }
+
     fn handle(&mut self, method: &str, p: &J) -> Option<J> {
         let uri = p["textDocument"]["uri"].as_str().unwrap_or("").to_string();
         Some(match method {
@@ -644,6 +778,8 @@ impl Server {
                     "documentSymbolProvider": true,
                     "referencesProvider": true,
                     "documentHighlightProvider": true,
+                    "renameProvider": true,
+                    "selectionRangeProvider": true,
                 },
                 "serverInfo": {"name": "sleigh", "version": env!("CARGO_PKG_VERSION")},
             }),
@@ -674,6 +810,8 @@ impl Server {
             "textDocument/documentSymbol" => self.symbols(p),
             "textDocument/references" => self.references(p, false),
             "textDocument/documentHighlight" => self.references(p, true),
+            "textDocument/rename" => self.rename(p),
+            "textDocument/selectionRange" => self.selection_ranges(p),
             "shutdown" => J::Null,
             _ => return None,
         })
