@@ -1,0 +1,1 @@
+fn main() = take("sleigh", 3) == "sle"

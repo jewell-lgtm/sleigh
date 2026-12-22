@@ -1,0 +1,2 @@
+fn total(n) = n + total(n - 1)
+fn main() = total(10)

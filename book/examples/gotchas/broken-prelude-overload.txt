@@ -1,0 +1,5 @@
+fn sum(text: str) = "my sum"            # sum is native: this adds a case
+fn pairs(n: int) = "my pairs"           # pairs is in the prelude: this replaces it
+
+test sum([1, 2]) == 3 && sum("ab") == "my sum"
+test pairs([1, 2]) == [(1, 2)]

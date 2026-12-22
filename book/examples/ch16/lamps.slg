@@ -9,7 +9,7 @@ fn parse(text) = text |> lines |> map(match {
 fn mergeAll(ivs) {
   var out = []
   for (lo, hi) in sort(ivs) {
-    if len(out) > 0 && lo <= out[-1][1] + 1 {
+    if out != [] && lo <= out[-1][1] + 1 {
       out[-1] = (out[-1][0], max(out[-1][1], hi))
     } else {
       out += [(lo, hi)]

@@ -209,7 +209,7 @@ Write `"n=" + str(5)`.
 {{#include ../examples/gotchas/state.slg:novar}}
 ```
 
-Had the loop said `acc += x`, Sleigh would have told you: `cannot update 'acc': declare it with `var acc = ...` first`. Prefer `+=` where it fits, for that reason.
+Had the loop said `acc += x`, Sleigh would have told you: ``cannot update 'acc': declare it with `var acc = ...` first``. Prefer `+=` where it fits, for that reason.
 
 ### Plain `=` in a fn does not write a global
 
@@ -568,7 +568,7 @@ Run with a two-line file on standard input:
 error in main: line 1: cannot parse "" as int
 ```
 
-The `input` given to `main(input)` has its final newline removed for you. Text from `stdin()` or `read(path)` is exactly what was in the file, newline and all, so `split` produces an empty last piece. `lines` forgives one trailing newline. `split` does not. `trim` first.
+The `input` given to `main(input)` has its final newline removed for you. Text from `stdin()` or `read(path)` is exactly what was in the file, newline and all, so `split` produces an empty last piece. `lines` forgives one trailing newline. `trim` the text first and you need not remember which functions do.
 
 ```sleigh
 {{#include ../examples/gotchas/running.slg:newline}}
