@@ -185,7 +185,9 @@ m["key"] = 1                 # indexed assignment, nested too: g[r][c] += 1
 - `for` takes any pattern and any sequence, endless ones included: `for i in 0.. { ... break }`.
 - `return` leaves the enclosing `fn`, also from inside a block handed to `map` and friends.
 - Collections stay values: `ys = xs` is a copy as far as anyone can tell, so nothing aliases.
-- A set is ordered, `first(s)` is its smallest item, and `s += #[x]` / `s -= #[x]` are cheap: a set of `(cost, item)` is a priority queue.
+- `push(xs, x)`, `pop(xs)` and `shift(xs)` change a var in place: a list is a stack (`pop` takes the last) or a short queue (`shift` takes the first).
+- `heap()` is a priority queue: `push(q, (cost, item))`, and `pop(q)` always gives the smallest. It keeps duplicates. A set pops its smallest too.
+- `x !in xs` is `!(x in xs)`.
 
 **Grids**
 
@@ -223,17 +225,18 @@ bisect(lo, hi) { ok(it) }                    # smallest n where ok turns true
 
 | Area | Functions |
 |---|---|
-| Text | `lines words paragraphs chars ints split trim join replace..with upper lower startsWith endsWith indexOf` |
+| Text | `lines words paragraphs chars ints split trim join replace..with upper lower startsWith endsWith indexOf matches(s, regex) md5` |
 | Chars | `isDigit isAlpha isUpper isLower ord chr` |
 | Convert | `str int int(s) base(b) base list set` |
-| Sequences | `map filter fold(_) from(z) reduce sum product count any all min max minBy maxBy sort sortBy reverse unique` |
-| Slicing | `first last take drop takeWhile dropWhile slice nth windows chunks zip enumerate flatten transpose repeat range` |
+| Sequences | `map filter fold(_) from(z) reduce sum product count any all min max minBy maxBy sort sortBy reverse unique scan(_) from(z) flatMap` |
+| Slicing | `first last take drop takeWhile dropWhile slice nth windows chunks zip enumerate flatten transpose repeat range(lo, hi, step)` |
 | Choosing | `combinations(xs, k) permutations pairs` |
-| Maps | `keys values get(m, k) or(d) counts groupBy`, `m + m2`, `m - #[keys]` |
-| Sets | `+ - &`, `in`, `first` / `last` |
-| Numbers | `abs sign gcd lcm pow pow(b, e) mod(m) sqrt digits num den floor ceil round`, bit ops `& \| ^ << >>` |
+| Maps | `keys values get(m, k) or(d) counts groupBy merge(a, b) with(f)`, `m + m2`, `m - #[keys]` |
+| Sets | `+ - &`, `in`, `!in`, `first` / `last` |
+| Queues | `heap push pop shift` |
+| Numbers | `abs sign gcd lcm pow pow(b, e) mod(m) inverse(a) mod(m) crt sqrt digits primes isPrime factorize divisors num den floor ceil round`, bit ops `& \| ^ << >>` |
 | Vectors, grids | `manhattan grid dims locate findAll neighbors4 neighbors8 turnLeft turnRight showGrid` |
-| Search | `bfs bfsFrom path floodfill components dfs toposort dijkstra cheapestPath astar bisect` |
+| Search | `bfs bfsFrom path floodfill components dfs toposort dijkstra cheapestPath astar bisect`, `cycle(iterate(...))` |
 | Harness | `print trace stdin read env arg example` |
 
 A function you define replaces a prelude function of the same name.
