@@ -103,7 +103,11 @@ fn run(o: &Opts) -> bool {
         }
     };
     let mut it = Interp::new();
-    if let Err(e) = it.load(items) {
+    if let Err(e) = it.load_prelude() {
+        println!("\x1b[31merror\x1b[0m {}", e);
+        return false;
+    }
+    if let Err(e) = it.load(items, false) {
         println!("\x1b[31merror\x1b[0m {}: {}", name, e);
         return false;
     }

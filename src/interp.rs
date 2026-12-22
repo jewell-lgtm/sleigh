@@ -9,9 +9,13 @@ use std::rc::Rc;
 
 pub type R<T> = Result<T, String>;
 
+const PRELUDE: &str = include_str!("prelude.slg");
+
 pub struct FnDef {
     pub clauses: Vec<FnClause>,
     pub memo: Option<RefCell<BTreeMap<Vec<Value>, Value>>>,
+    /// defined by the prelude: a user definition of the same name replaces it
+    pub prelude: bool,
 }
 
 pub struct Interp {
@@ -56,7 +60,15 @@ impl Interp {
         }
     }
 
-    pub fn load(&mut self, items: Vec<Item>) -> R<()> {
+    /// The standard library written in Sleigh itself.
+    pub fn load_prelude(&mut self) -> R<()> {
+        let items = crate::lexer::lex(PRELUDE)
+            .and_then(|t| crate::parser::Parser::new(t).program())
+            .map_err(|e| format!("prelude:{}", e))?;
+        self.load(items, true).map_err(|e| format!("prelude: {}", e))
+    }
+
+    pub fn load(&mut self, items: Vec<Item>, prelude: bool) -> R<()> {
         let mut stmts = Vec::new();
         for it in items {
             match it {
@@ -67,7 +79,10 @@ impl Interp {
                     }
                 }
                 Item::Fn { name, memo, clause } => {
-                    let d = self.fns.entry(name).or_insert(FnDef { clauses: vec![], memo: None });
+                    if !prelude && self.fns.get(&name).is_some_and(|d| d.prelude) {
+                        self.fns.remove(&name);
+                    }
+                    let d = self.fns.entry(name).or_insert(FnDef { clauses: vec![], memo: None, prelude });
                     if memo {
                         d.memo = Some(RefCell::new(BTreeMap::new()));
                     }
