@@ -1,7 +1,4 @@
 fn main() {
   Limit = 3
-  match 3 {
-    case Limit => "at the limit"
-    case _ => "not at the limit"
-  }
+  Limit + 1
 }

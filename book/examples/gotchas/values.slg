@@ -15,6 +15,7 @@ test find(0..) { it % 7 == 3 } == 3
 test 0.. |> take(3) == [0, 1, 2]
 test iterate(1) { it * 2 } |> take(4) == [1, 2, 4, 8]
 test iterate(1) { it * 2 } |> nth(10) == 1024
+test iterate(1) { it * 2 } |> takeWhile { it < 20 } == [1, 2, 4, 8, 16]
 fn firstOver(limit) {
   for x in 0.. {
     if x * x > limit { return x }
@@ -46,3 +47,39 @@ test ints("3-7") == [3, -7]
 test ints(replace("3-7", "-") with(" ")) == [3, 7]
 test matches("3-7", "\d+") == [3, 7]
 # ANCHOR_END: ints
+
+# ANCHOR: stringtake
+test "sleigh"[0..<3] == "sle" && slice("sleigh", 0, 3) == "sle"
+test take("sleigh", 3) == ['s', 'l', 'e'] && drop("sleigh", 4) == ['g', 'h']
+test join(take("sleigh", 3)) == "sle"
+test "sleigh"[4..] == "gh" && "sleigh"[-1] == 'h'
+# ANCHOR_END: stringtake
+
+# ANCHOR: mapblock
+stock = ["drum": 1, "kite": 5, "top": 5]
+test count(stock) { name, n => n == 5 } == 2
+test count(values(stock)) { it == 5 } == 2
+test [name for (name, n) in stock if n == 5] == ["kite", "top"]
+test (stock |> filter { name, n => n == 5 }) == [("kite", 5), ("top", 5)]   # a list of pairs, not a map
+test (stock |> map { name, n => n * 2 }) == [2, 10, 10]
+# ANCHOR_END: mapblock
+
+# ANCHOR: cycle
+# give the state a way to repeat, or bound the walk yourself
+test cycle(iterate(0) { (it + 1) % 7 }) == (0, 7)
+test iterate(0) { it + 1 } |> takeWhile { it < 1000 } |> len == 1000
+# ANCHOR_END: cycle
+
+# ANCHOR: dims
+cloud = [(5, 5): '#', (5, 6): '#', (6, 5): '#']
+
+# slide a sparse grid so that its top-left corner is (0, 0)
+fn normalise(g) {
+  top = min([r for ((r, c), v) in g])
+  left = min([c for ((r, c), v) in g])
+  [(r - top, c - left): v for ((r, c), v) in g]
+}
+test dims(cloud) == (7, 7)
+test dims(normalise(cloud)) == (2, 2)
+test showGrid(normalise(cloud)) == "##\n# "
+# ANCHOR_END: dims

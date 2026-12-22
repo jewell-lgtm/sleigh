@@ -1,0 +1,4 @@
+fn main() {
+  stock = ["drum": 1, "kite": 5, "top": 5]
+  count(stock) { it == 5 }
+}

@@ -1,0 +1,2 @@
+fn a + b = "joined"
+fn main() = 1 + 2

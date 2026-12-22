@@ -1,0 +1,5 @@
+fn main() {
+  total = 10
+    - 3
+  total
+}

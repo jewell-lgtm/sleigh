@@ -26,29 +26,22 @@ test 6 ^ 3 == 5 && 1 << 4 == 16                  # ^ and the shifts bind tighter
 
 # ANCHOR: lines
 fn three() {
-  a = 1
-  b = 2
-  total = a + b +
-    3
-  [a, b, total]
+  total = 10 -
+    3                            # a trailing operator always continues
+  more = total
+    + 3                          # so does any leading operator except minus
+  [total, more]
     |> map(_ * 2)
     |> sum
 }
-test three() == 18
+test three() == 34
 # ANCHOR_END: lines
 
 # ANCHOR: capital
 fn double(n) = n * 2
 fn area(width, height) = width * height
-fn atLimit(n) {
-  limit = 3
-  match n {
-    case x if x == limit => "at the limit"
-    case _ => "not at the limit"
-  }
-}
-test double(4) == 8 && area(2, 3) == 6
-test atLimit(3) == "at the limit" && atLimit(7) == "not at the limit"
+limit = 3
+test double(4) == 8 && area(2, 3) == 6 && limit + 1 == 4
 # ANCHOR_END: capital
 
 # ANCHOR: shadow
@@ -75,5 +68,45 @@ test join(["n=", 5, ", xs=", [1, 2]]) == "n=5, xs=[1, 2]"
 # ANCHOR: tuplepattern
 test [a + b for [a, b] in combinations([1, 2, 3], 2)] == [3, 4, 5]
 test [a + b for (a, b) in pairs([1, 2, 3])] == [3, 4, 5]
+test combinations([1, 2, 3], 2) |> map { a, b => a + b } == [3, 4, 5]   # block params take either
 test [a + b for (a, b) in combinations([1, 2, 3], 2)] == []     # wrong pattern, no complaint
 # ANCHOR_END: tuplepattern
+
+# ANCHOR: chain
+x = 5
+test !(1 < x && x < 3)
+test x in 1..9                                   # for whole numbers a range says it best
+test int("10") > 9                               # convert before ordering different kinds
+test "10" != 10                                  # == may compare anything
+test sort([2, "b", 1, "a"]) == [1, 2, "a", "b"]  # and sorting mixed kinds is allowed
+# ANCHOR_END: chain
+
+# ANCHOR: repeatname
+fn same(pair) = match pair {
+  case (a, b) if a == b => "same"
+  case _ => "different"
+}
+test same((1, 2)) == "different" && same((2, 2)) == "same"
+
+# comparing with a value you already hold is a guard too
+fn atLimit(n, limit) = match n {
+  case v if v == limit => "at the limit"
+  case _ => "not at the limit"
+}
+test atLimit(3, 3) == "at the limit" && atLimit(7, 3) == "not at the limit"
+# ANCHOR_END: repeatname
+
+# ANCHOR: underscore
+test [1, 2, 3] |> map { it * it } == [1, 4, 9]
+test [1, 2, 3] |> reduce(_ * _) == 6             # two blanks, two parameters
+test zip([1, 2], [10, 20]) |> map(_ + _) == [11, 22]
+# ANCHOR_END: underscore
+
+# ANCHOR: memoname
+fn lookups() {
+  cache = [:]
+  seen = #[]
+  len(cache) + len(seen)
+}
+test lookups() == 0
+# ANCHOR_END: memoname

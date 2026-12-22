@@ -1,0 +1,51 @@
+# Benchmark: the same four-field state as a tuple, a list, a map and a string, used as a set key.
+# Run as:  echo "tuple 100000" | sleigh states.slg -
+
+# ANCHOR: states
+fn asTuple(i) = (i % 7, i % 11, i % 13, i // 1001)
+fn asList(i) = [i % 7, i % 11, i % 13, i // 1001]
+fn asMap(i) = ["a": i % 7, "b": i % 11, "c": i % 13, "d": i // 1001]
+fn asStr(i) = str(i % 7) + "," + str(i % 11) + "," + str(i % 13) + "," + str(i // 1001)
+
+# put n states in a set, then look each one up again
+fn fill(n, make) {
+  var seen = #[]
+  for i in 0..<n {
+    seen += #[make(i)]
+  }
+  var hits = 0
+  for i in 0..<n {
+    if make(i) in seen { hits += 1 }
+  }
+  hits
+}
+
+# only build the states, twice each, to see what building alone costs
+fn build(n, make) {
+  for i in 0..<n {
+    make(i)
+    make(i)
+  }
+  n
+}
+# ANCHOR_END: states
+
+fn run(mode, n) = match mode {
+  case "tuple" => fill(n, asTuple)
+  case "list" => fill(n, asList)
+  case "map" => fill(n, asMap)
+  case "str" => fill(n, asStr)
+  case "tuple-build" => build(n, asTuple)
+  case "list-build" => build(n, asList)
+  case "map-build" => build(n, asMap)
+  case "str-build" => build(n, asStr)
+}
+
+fn main(input) {
+  [mode, n] = words(input)
+  run(mode, int(n))
+}
+
+test [run(m, 200) for m in ["tuple", "list", "map", "str"]] == repeat(200, 4)
+test [run(m, 200) for m in ["tuple-build", "list-build", "map-build", "str-build"]] == repeat(200, 4)
+test asStr(5000) == "2,6,8,4"

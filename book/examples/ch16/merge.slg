@@ -6,7 +6,7 @@ fn size((lo, hi)) = hi - lo + 1
 fn mergeAll(ivs) {
   var out = []
   for (lo, hi) in sort(ivs) {
-    if len(out) > 0 && lo <= out[-1][1] + 1 {
+    if out != [] && lo <= out[-1][1] + 1 {
       out[-1] = (out[-1][0], max(out[-1][1], hi))
     } else {
       out += [(lo, hi)]
@@ -18,7 +18,7 @@ fn mergeAll(ivs) {
 
 # ANCHOR: fold
 fn mergeFold(ivs) = fold(sort(ivs)) from([]) { acc, (lo, hi) =>
-  if len(acc) > 0 && lo <= acc[-1][1] + 1 {
+  if acc != [] && lo <= acc[-1][1] + 1 {
     (plo, phi) = acc[-1]
     slice(acc, 0, len(acc) - 1) + [(plo, max(phi, hi))]
   } else {
