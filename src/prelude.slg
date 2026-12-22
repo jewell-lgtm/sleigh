@@ -1,0 +1,10 @@
+# The Sleigh prelude: standard library written in Sleigh itself.
+# Loaded before every program. Define a function with the same name to replace one of these.
+
+# every unordered pair of a list, as (earlier, later)
+fn pairs(xs) {
+  items = list(xs)
+  [(items[i], items[j]) for i in 0..<len(items) for j in (i + 1)..<len(items)]
+}
+
+fn sumBy(xs, f) = xs |> map(f) |> sum
