@@ -11,6 +11,7 @@ const NAMES: &[&str] = &[
     "product", "count", "map", "filter", "fold:from", "reduce", "any", "all", "min", "max", "sort", "sortBy",
     "reverse", "first", "last", "take", "drop", "find", "nth", "iterate", "list", "set", "keys", "values",
     "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range", "stdin", "read", "env", "arg", "example",
+    "num", "den", "floor", "ceil", "round",
 ];
 
 pub fn exists(name: &str) -> bool {
@@ -89,6 +90,7 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                 Value::Char(c) => int(c.to_digit(10).ok_or_else(|| format!("{:?} is not a digit", c))? as i64),
                 Value::Str(s) => Value::Int(s.trim().parse().map_err(|_| format!("cannot parse {:?} as int", s))?),
                 Value::Bool(b) => int(*b as i64),
+                Value::Frac(..) => return Err(format!("{} is not whole: pick floor, ceil or round", a[0])),
                 v => return Err(format!("cannot convert {:?} to int", v)),
             }
         }
@@ -103,16 +105,13 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         }
         "sum" | "product" => {
             arity(name, a, 1)?;
-            let mut acc = if name == "sum" { BigInt::zero() } else { BigInt::from(1) };
-            for v in it.iter(&a[0])? {
-                let i = want_int(&v)?;
-                if name == "sum" {
-                    acc += i
-                } else {
-                    acc *= i
-                }
+            // through the operators, so fractions, vectors and your own types add up too
+            let op = if name == "sum" { "+" } else { "*" };
+            let mut xs = it.iter(&a[0])?.into_iter();
+            match xs.next() {
+                None => int(if name == "sum" { 0 } else { 1 }),
+                Some(first) => xs.try_fold(first, |acc, v| it.binop(op, acc, v))?,
             }
-            Value::Int(acc)
         }
         "count" => match a.len() {
             1 => int(it.iter(&a[0])?.len() as i64),
@@ -301,7 +300,25 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             let b = want_int(&a[1])?.to_u32().filter(|b| (2..=36).contains(b)).ok_or("base must be 2..36")?;
             Value::str(&n.to_str_radix(b))
         }
-        "abs" => Value::Int(want_int(&a[0])?.abs()),
+        "abs" => match &a[0] {
+            Value::Frac(n, d) => Value::Frac(n.abs(), d.clone()),
+            v => Value::Int(want_int(v)?.abs()),
+        },
+        "num" | "den" | "floor" | "ceil" | "round" => {
+            arity(name, a, 1)?;
+            let (n, d) = a[0].as_ratio().ok_or_else(|| format!("{} of {}", name, a[0].type_name()))?;
+            Value::Int(match name {
+                "num" => n,
+                "den" => d,
+                "floor" => n.div_floor(&d),
+                "ceil" => -(-n).div_floor(&d),
+                // halves round up
+                _ => {
+                    let twice: BigInt = n * 2 + &d;
+                    twice.div_floor(&(d * 2))
+                }
+            })
+        }
         "gcd" => Value::Int(want_int(&a[0])?.gcd(&want_int(&a[1])?)),
         "lcm" => Value::Int(want_int(&a[0])?.lcm(&want_int(&a[1])?)),
         "print" | "trace" => {
