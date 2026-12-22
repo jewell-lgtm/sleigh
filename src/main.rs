@@ -2,6 +2,7 @@ mod ast;
 mod builtins;
 mod interp;
 mod lexer;
+mod lsp;
 mod parser;
 mod value;
 
@@ -12,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime};
 use value::Value;
 
 const USAGE: &str = "usage: sleigh <file.slg> [input.txt | -] [--watch] [--test]
+       sleigh lsp        language server on stdin/stdout, for editors
 
 Runs every `test`, then `main` if all pass.
 `fn main(input)` gets the input file (default: input.txt next to the source file; - is stdin).
@@ -22,16 +24,19 @@ struct Opts {
     input: Option<PathBuf>,
     watch: bool,
     test_only: bool,
+    /// print problems (syntax, load, failing tests) as one line of JSON: what `sleigh lsp` runs
+    diag: bool,
 }
 
 fn main() {
     let mut file = None;
     let mut input = None;
-    let (mut watch, mut test_only) = (false, false);
+    let (mut watch, mut test_only, mut diag) = (false, false, false);
     for a in std::env::args().skip(1) {
         match a.as_str() {
             "--watch" | "-w" => watch = true,
             "--test" | "-t" => test_only = true,
+            "--diag" => diag = true,
             "-h" | "--help" => {
                 println!("{}", USAGE);
                 return;
@@ -44,12 +49,17 @@ fn main() {
         eprintln!("{}", USAGE);
         std::process::exit(2);
     };
-    let opts = Opts { file, input, watch, test_only };
+    let opts = Opts { file, input, watch, test_only, diag };
     // tree-walking recursion is deep: run on a thread with a big stack
     let child = std::thread::Builder::new()
         .stack_size(1 << 30)
         .spawn(move || {
-            if opts.watch {
+            if opts.file == Path::new("lsp") {
+                lsp::serve()
+            } else if opts.diag {
+                println!("{}", lsp::diags_json(&lsp::check_file(&opts.file)));
+                true
+            } else if opts.watch {
                 watch_loop(&opts)
             } else {
                 run(&opts)
@@ -173,7 +183,7 @@ fn run(o: &Opts) -> bool {
 }
 
 /// Ok(None) = pass, Ok(Some(reason)) = fail
-fn run_test(it: &Interp, body: &Expr) -> Result<Option<String>, String> {
+pub(crate) fn run_test(it: &Interp, body: &Expr) -> Result<Option<String>, String> {
     let g = &it.globals;
     if let Expr::BinOp { op, l, r, .. } = body {
         if op == "==" {

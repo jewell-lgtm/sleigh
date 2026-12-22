@@ -248,6 +248,18 @@ A function you define replaces a prelude function of the same name.
 - `&` and `|` bind looser than comparisons: write `(a & b) == 0`.
 - Statements end at the line end. There is no `;`.
 
+## Editor support
+
+`sleigh lsp` is a language server on stdin/stdout: syntax errors as you type, failing tests on their lines when you save (run in a child process with a 5 second limit), hover, go to definition (your file, then the prelude), completion, signature help, document symbols, references and highlights. It works per file and by name; there is no type analysis. Built-in docs come from the book's reference tables, embedded at build time.
+
+Neovim 0.11+:
+
+```lua
+vim.filetype.add { extension = { slg = 'sleigh' } }
+vim.lsp.config('sleigh', { cmd = { 'sleigh', 'lsp' }, filetypes = { 'sleigh' }, root_markers = { '.git' } })
+vim.lsp.enable 'sleigh'
+```
+
 ## The book
 
 `book/` holds *Sleigh for Puzzles*: the language, then one chapter per technique (parsing, grids, search, recursion, dynamic programming, number theory, linear algebra and more), each built around an invented puzzle. Every listing is a tested `.slg` file.
@@ -270,6 +282,7 @@ Built:
 - Mutable state: `var`, loops, early return
 - A prelude written in Sleigh: grids and search
 - The test runner and watch mode
+- A language server (`sleigh lsp`)
 
 Planned:
 
@@ -278,7 +291,6 @@ Planned:
 - [ ] Type inference that reports problems as warnings
 - [ ] A bytecode VM
 - [ ] Incremental recompilation and a long-running daemon
-- [ ] Editor integration (LSP) with inline results
 - [ ] Fetching inputs and submitting answers
 
 ## Layout
@@ -293,6 +305,7 @@ src/
   prelude.slg  standard library, Sleigh part: grids and search
   value.rs     runtime values (ordered, hashable, immutable)
   main.rs      CLI, test runner, watch mode
+  lsp.rs       language server
 examples/
   day05.slg    AoC 2026 day 5
   *.slg        one tested tour per feature area
