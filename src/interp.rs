@@ -218,6 +218,19 @@ impl Interp {
         }
     }
 
+    /// push(q, x), pop(q), shift(q): builtins that change the var named by their first argument.
+    fn mutate(&self, name: &str, args: &[Expr], env: &Env) -> R<Value> {
+        let target = match args.first() {
+            Some(Expr::Var(n, _)) => n,
+            _ => return Err(format!("{} changes a var in place: its first argument must be the var's name", name)),
+        };
+        let rest = args[1..].iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
+        let (scope, mut cur) = env.take_var(target).ok_or_else(|| not_var(target))?;
+        let r = crate::builtins::mutate(name, &mut cur, rest);
+        scope.set(target, cur);
+        r
+    }
+
     /// One pass of a loop body. Ok(false) means the loop was left with `break`.
     fn loop_body(&self, body: &Expr, env: &Env) -> R<bool> {
         match self.eval(body, env) {
@@ -312,6 +325,13 @@ impl Interp {
                 Value::Range(lo, hi)
             }
             Expr::Lambda(l) => Value::Closure(Rc::new(Closure { lambda: l.clone(), env: env.clone() })),
+            Expr::Call { name, args, line }
+                if crate::builtins::MUTATORS.contains(&name.as_str())
+                    && !self.fns.contains_key(name)
+                    && env.get(name).is_none() =>
+            {
+                self.mutate(name, args, env).map_err(|e| with_line(*line, e))?
+            }
             Expr::Call { name, args, line } => {
                 let args = args.iter().map(|a| self.eval(a, env)).collect::<R<Vec<_>>>()?;
                 self.call_named(name, args, env).map_err(|e| with_line(*line, e))?
@@ -756,6 +776,7 @@ impl Interp {
             Value::List(xs) | Value::Tuple(xs) => xs.to_vec(),
             Value::Set(s) => s.iter().cloned().collect(),
             Value::Map(m) => m.iter().map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()]))).collect(),
+            Value::Heap(h) => Value::heap_sorted(h),
             Value::Str(s) => s.chars().map(Value::Char).collect(),
             Value::Range(lo, Some(hi)) => {
                 let mut out = Vec::new();

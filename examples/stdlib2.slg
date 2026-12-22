@@ -1,0 +1,63 @@
+# queues, stacks, heaps, and the odds and ends puzzles keep asking for
+
+# push / pop / shift change a var in place
+test "a list is a stack, and a short queue" {
+  var xs = [1, 2]
+  push(xs, 3)
+  top = pop(xs)
+  head = shift(xs)
+  (top, head, xs) == (3, 1, [2])
+}
+
+# a heap always pops its smallest item, and keeps duplicates
+test "heap" {
+  var q = heap([5, 1, 3])
+  push(q, 1)
+  push(q, 4, 0)
+  a = pop(q)
+  b = pop(q)
+  c = pop(q)
+  (a, b, c, first(q), len(q), list(q)) == (0, 1, 1, 3, 3, [3, 4, 5])
+}
+
+# (priority, item) tuples make it a priority queue
+test "priority queue" {
+  var q = heap()
+  push(q, (7, "slow"))
+  push(q, (2, "quick"))
+  (cost, what) = pop(q)
+  (cost, what) == (2, "quick")
+}
+
+test "a set pops its smallest too" {
+  var s = #[4, 2, 9]
+  pop(s) == 2 && s == #[4, 9]
+}
+
+# !in
+test 3 !in [1, 2] && 'x' !in "abc"
+test [x for x in 1..6 if x !in #[2, 4]] == [1, 3, 5, 6]
+
+# regex matches; groups come back as tuples, numbers as ints
+test matches("mul(2,4) x mul(11,8)", "mul\((\d+),(\d+)\)") == [(2, 4), (11, 8)]
+test matches("a1b22c333", "\d+") == [1, 22, 333]
+test matches("key=val; k2=v2", "(\w+)=") == ["key", "k2"]
+
+test md5("abc") == "900150983cd24fb0d6963f7d28e17f72"
+
+test merge(["a": 1, "b": 2], ["b": 10, "c": 5]) with { x, y => x + y } == ["a": 1, "b": 12, "c": 5]
+test scan([1, 2, 3]) from(0) { acc, x => acc + x } == [0, 1, 3, 6]
+test flatMap([1, 2, 3]) { [it, it * 10] } == [1, 10, 2, 20, 3, 30]
+test range(0, 10, 3) == [0, 3, 6, 9] && range(5, 0, -2) == [5, 3, 1]
+
+# where a sequence starts looping, and how long the loop is
+test cycle(iterate(0) { if it < 5 { it + 1 } else { 3 } }) == (3, 3)
+
+# number theory
+test inverse(3) mod(7) == 5
+test crt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+test primes(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+test isPrime(1_000_000_007) && !isPrime(1_000_000_007 * 998_244_353) && !isPrime(1)
+test factorize(360) == [(2, 3), (3, 2), (5, 1)]
+test factorize(1_000_000_007 * 998_244_353) == [(998244353, 1), (1000000007, 1)]
+test divisors(28) == [1, 2, 4, 7, 14, 28]

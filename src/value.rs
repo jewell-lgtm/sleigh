@@ -1,8 +1,8 @@
 use crate::ast::Lambda;
 use num_bigint::BigInt;
 use std::cell::RefCell;
-use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::cmp::{Ordering, Reverse};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
@@ -19,6 +19,8 @@ pub enum Value {
     List(Rc<Vec<Value>>),
     Set(Rc<BTreeSet<Value>>),
     Map(Rc<BTreeMap<Value, Value>>),
+    /// priority queue, smallest first; unlike a set it keeps duplicates
+    Heap(Rc<BinaryHeap<Reverse<Value>>>),
     Variant(Rc<str>, Rc<Vec<Value>>),
     Range(BigInt, Option<BigInt>), // [lo, hi) ; None = infinite
     Iterate(Rc<(Value, Value)>),   // (initial state, step fn) — infinite lazy sequence
@@ -118,6 +120,7 @@ impl Value {
             Value::Iterate(_) => 11,
             Value::Closure(_) => 12,
             Value::Func(_) => 13,
+            Value::Heap(_) => 14,
         }
     }
     pub fn type_name(&self) -> &'static str {
@@ -132,6 +135,7 @@ impl Value {
             Value::List(_) => "list",
             Value::Set(_) => "set",
             Value::Map(_) => "map",
+            Value::Heap(_) => "heap",
             Value::Variant(..) => "variant",
             Value::Range(..) => "range",
             Value::Iterate(_) => "sequence",
@@ -158,6 +162,12 @@ impl Value {
             _ => None,
         }
     }
+    /// a heap's items, smallest first
+    pub fn heap_sorted(h: &BinaryHeap<Reverse<Value>>) -> Vec<Value> {
+        let mut xs: Vec<Value> = h.iter().map(|r| r.0.clone()).collect();
+        xs.sort();
+        xs
+    }
     pub fn str(s: &str) -> Value {
         Value::Str(Rc::from(s))
     }
@@ -181,6 +191,7 @@ impl Ord for Value {
             (Tuple(a), Tuple(b)) | (List(a), List(b)) => a.cmp(b),
             (Set(a), Set(b)) => a.cmp(b),
             (Map(a), Map(b)) => a.cmp(b),
+            (Heap(a), Heap(b)) => Value::heap_sorted(a).cmp(&Value::heap_sorted(b)),
             (Variant(n, a), Variant(m, b)) => n.cmp(m).then_with(|| a.cmp(b)),
             (Range(a, b), Range(c, d)) => a.cmp(c).then_with(|| b.cmp(d)),
             (Iterate(a), Iterate(b)) => (Rc::as_ptr(a) as usize).cmp(&(Rc::as_ptr(b) as usize)),
@@ -249,6 +260,11 @@ impl fmt::Debug for Value {
                     }
                     write!(f, "{:?}: {:?}", k, v)?;
                 }
+                write!(f, "]")
+            }
+            Heap(h) => {
+                write!(f, "heap[")?;
+                join(f, Value::heap_sorted(h).iter())?;
                 write!(f, "]")
             }
             Variant(n, args) => {

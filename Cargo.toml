@@ -6,6 +6,7 @@ license-file = "LICENSE"
 description = "A small language for puzzle-style competitive programming"
 
 [dependencies]
+md5 = "0.8.1"
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
 num-traits = "0.2.19"

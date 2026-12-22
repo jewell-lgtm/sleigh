@@ -3,7 +3,8 @@ use crate::value::Value;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{Signed, ToPrimitive, Zero};
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::rc::Rc;
 
 const NAMES: &[&str] = &[
@@ -16,7 +17,96 @@ const NAMES: &[&str] = &[
     "groupBy", "sign", "pow", "pow:mod", "sqrt", "digits", "startsWith", "endsWith", "indexOf", "unique",
     "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
     "ord", "chr", "int:base", "manhattan",
+    "heap", "push", "pop", "shift", "matches", "md5", "merge:with", "cycle", "inverse:mod", "primes", "isPrime",
+    "factorize", "divisors", "scan:from", "flatMap",
 ];
+
+/// Builtins that change the var named by their first argument; see Interp::mutate.
+pub const MUTATORS: &[&str] = &["push", "pop", "shift"];
+
+pub fn mutate(name: &str, target: &mut Value, rest: Vec<Value>) -> R<Value> {
+    let empty = |what: &str| format!("{} from an empty {}", name, what);
+    match (name, target) {
+        ("push", Value::List(xs)) => Rc::make_mut(xs).extend(rest),
+        ("push", Value::Set(s)) => Rc::make_mut(s).extend(rest),
+        ("push", Value::Heap(h)) => Rc::make_mut(h).extend(rest.into_iter().map(Reverse)),
+        // pop: the last of a list, the smallest of a set or heap, the smallest key's (key, value) of a map
+        ("pop", Value::List(xs)) if rest.is_empty() => return Rc::make_mut(xs).pop().ok_or_else(|| empty("list")),
+        ("pop", Value::Set(s)) if rest.is_empty() => return Rc::make_mut(s).pop_first().ok_or_else(|| empty("set")),
+        ("pop", Value::Heap(h)) if rest.is_empty() => {
+            return Rc::make_mut(h).pop().map(|r| r.0).ok_or_else(|| empty("heap"));
+        }
+        ("pop", Value::Map(m)) if rest.is_empty() => {
+            let (k, v) = Rc::make_mut(m).pop_first().ok_or_else(|| empty("map"))?;
+            return Ok(Value::Tuple(Rc::new(vec![k, v])));
+        }
+        // shift: the first of a list. It moves everything after it, so keep such lists short.
+        ("shift", Value::List(xs)) if rest.is_empty() => {
+            if xs.is_empty() {
+                return Err(empty("list"));
+            }
+            return Ok(Rc::make_mut(xs).remove(0));
+        }
+        (_, t) => return Err(format!("cannot {} a {} (with {} more arguments)", name, t.type_name(), rest.len())),
+    }
+    Ok(Value::Unit)
+}
+
+fn is_prime(n: &BigInt) -> bool {
+    if *n < BigInt::from(2) {
+        return false;
+    }
+    const BASES: [u32; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
+    for p in BASES {
+        if (n % p).is_zero() {
+            return *n == BigInt::from(p);
+        }
+    }
+    // Miller-Rabin; these bases are a proof below 3.3e24
+    let one = BigInt::from(1);
+    let n1 = n - &one;
+    let r = n1.trailing_zeros().unwrap_or(0);
+    let d = &n1 >> r;
+    'base: for a in BASES {
+        let mut x = BigInt::from(a).modpow(&d, n);
+        if x == one || x == n1 {
+            continue;
+        }
+        for _ in 1..r {
+            x = (&x * &x) % n;
+            if x == n1 {
+                continue 'base;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+/// (prime, exponent) pairs by trial division: fine while the second-largest prime factor is below ~1e7
+fn factorize(n: &BigInt) -> Vec<(BigInt, u32)> {
+    let mut out = Vec::new();
+    let mut n = n.clone();
+    let mut p = BigInt::from(2);
+    while &p * &p <= n {
+        let mut e = 0;
+        while (&n % &p).is_zero() {
+            n /= &p;
+            e += 1;
+        }
+        if e > 0 {
+            out.push((p.clone(), e));
+            if is_prime(&n) {
+                break;
+            }
+        }
+        p += if p == BigInt::from(2) { 1 } else { 2 };
+    }
+    if n > BigInt::from(1) {
+        out.push((n, 1));
+    }
+    out
+}
 
 pub fn exists(name: &str) -> bool {
     NAMES.contains(&name)
@@ -104,6 +194,7 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
                 Value::Str(s) => s.chars().count(),
                 Value::Map(m) => m.len(),
                 Value::Set(s) => s.len(),
+                Value::Heap(h) => h.len(),
                 v => it.iter(v)?.len(),
             } as i64)
         }
@@ -185,6 +276,10 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         },
         "last" | "max" if matches!(a.as_slice(), [Value::Set(_)]) => match &a[0] {
             Value::Set(s) => s.last().cloned().ok_or_else(|| format!("{} of an empty set", name))?,
+            _ => unreachable!(),
+        },
+        "first" | "min" if matches!(a.as_slice(), [Value::Heap(_)]) => match &a[0] {
+            Value::Heap(h) => h.peek().map(|r| r.0.clone()).ok_or_else(|| format!("{} of an empty heap", name))?,
             _ => unreachable!(),
         },
         "min" | "max" => {
@@ -583,7 +678,169 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             }
             total
         }
-        "range" => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
+        "range" => match a.len() {
+            2 => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
+            // range(lo, hi, step): a list, hi excluded, step may be negative
+            3 => {
+                let (mut i, hi, step) = (want_int(&a[0])?, want_int(&a[1])?, want_int(&a[2])?);
+                if step.is_zero() {
+                    return Err("range: step is zero".into());
+                }
+                let mut out = Vec::new();
+                while (step.is_positive() && i < hi) || (step.is_negative() && i > hi) {
+                    out.push(Value::Int(i.clone()));
+                    i += &step;
+                }
+                Value::list(out)
+            }
+            _ => return Err("range takes (lo, hi) or (lo, hi, step)".into()),
+        },
+        "heap" => {
+            let items = match a.as_slice() {
+                [] => vec![],
+                [xs] => it.iter(xs)?,
+                _ => return Err("heap takes nothing or one collection".into()),
+            };
+            Value::Heap(Rc::new(items.into_iter().map(Reverse).collect::<BinaryHeap<_>>()))
+        }
+        "push" | "pop" | "shift" => {
+            return Err(format!("{} changes a var in place: call it as {}(name, ...) on a `var`", name, name));
+        }
+        // every match of a regex. No groups: the matched text. One group: that group. More: a tuple of them.
+        // Text that reads as a number comes back as an int, as with {captures} in patterns.
+        "matches" => {
+            arity(name, a, 2)?;
+            let s = want_str(&a[0])?;
+            let re = regex::Regex::new(&want_str(&a[1])?).map_err(|e| format!("bad regex: {}", e))?;
+            let auto = |t: &str| t.parse::<BigInt>().map(Value::Int).unwrap_or_else(|_| Value::str(t));
+            Value::list(
+                re.captures_iter(&s)
+                    .map(|c| {
+                        let groups: Vec<Value> = c.iter().skip(1).map(|g| auto(g.map_or("", |m| m.as_str()))).collect();
+                        match groups.len() {
+                            0 => auto(&c[0]),
+                            1 => groups.into_iter().next().unwrap(),
+                            _ => Value::Tuple(Rc::new(groups)),
+                        }
+                    })
+                    .collect(),
+            )
+        }
+        "md5" => {
+            arity(name, a, 1)?;
+            Value::str(&format!("{:x}", md5::compute(want_str(&a[0])?.as_bytes())))
+        }
+        "merge:with" => {
+            arity(name, a, 3)?;
+            match (&a[0], &a[1]) {
+                (Value::Map(x), Value::Map(y)) => {
+                    let mut m = (**x).clone();
+                    for (k, v) in y.iter() {
+                        let v = match m.remove(k) {
+                            Some(old) => it.apply(&a[2], vec![old, v.clone()])?,
+                            None => v.clone(),
+                        };
+                        m.insert(k.clone(), v);
+                    }
+                    Value::Map(Rc::new(m))
+                }
+                _ => return Err("merge takes two maps".into()),
+            }
+        }
+        // (steps before the loop starts, loop length) of an iterate sequence
+        "cycle" => {
+            arity(name, a, 1)?;
+            let Value::Iterate(st) = &a[0] else { return Err("cycle takes an iterate sequence".into()) };
+            let mut seen: BTreeMap<Value, usize> = BTreeMap::new();
+            let mut cur = st.0.clone();
+            let mut i = 0usize;
+            loop {
+                if let Some(&j) = seen.get(&cur) {
+                    break Value::Tuple(Rc::new(vec![int(j as i64), int((i - j) as i64)]));
+                }
+                seen.insert(cur.clone(), i);
+                cur = it.apply(&st.1, vec![cur])?;
+                i += 1;
+            }
+        }
+        "inverse:mod" => {
+            arity(name, a, 2)?;
+            let (x, m) = (want_int(&a[0])?, want_int(&a[1])?);
+            let e = x.extended_gcd(&m);
+            if e.gcd != BigInt::from(1) {
+                return Err(format!("{} has no inverse mod {}", x, m));
+            }
+            Value::Int(e.x.mod_floor(&m))
+        }
+        "isPrime" => {
+            arity(name, a, 1)?;
+            Value::Bool(is_prime(&want_int(&a[0])?))
+        }
+        // primes(n): every prime up to and including n
+        "primes" => {
+            arity(name, a, 1)?;
+            let n = want_int(&a[0])?.to_usize().filter(|n| *n <= 200_000_000).ok_or("primes: limit must be 0..2e8")?;
+            let mut sieve = vec![true; n + 1];
+            let mut out = Vec::new();
+            for i in 2..=n {
+                if sieve[i] {
+                    out.push(int(i as i64));
+                    let mut j = i * i;
+                    while j <= n {
+                        sieve[j] = false;
+                        j += i;
+                    }
+                }
+            }
+            Value::list(out)
+        }
+        "factorize" => {
+            arity(name, a, 1)?;
+            let n = want_int(&a[0])?;
+            if !n.is_positive() {
+                return Err("factorize takes a positive int".into());
+            }
+            Value::list(
+                factorize(&n).into_iter().map(|(p, e)| Value::Tuple(Rc::new(vec![Value::Int(p), int(e as i64)]))).collect(),
+            )
+        }
+        "divisors" => {
+            arity(name, a, 1)?;
+            let n = want_int(&a[0])?;
+            if !n.is_positive() {
+                return Err("divisors takes a positive int".into());
+            }
+            let mut ds = vec![BigInt::from(1)];
+            for (p, e) in factorize(&n) {
+                let prev = ds.clone();
+                let mut pk = BigInt::from(1);
+                for _ in 0..e {
+                    pk *= &p;
+                    ds.extend(prev.iter().map(|d| d * &pk));
+                }
+            }
+            ds.sort();
+            Value::list(ds.into_iter().map(Value::Int).collect())
+        }
+        // running fold, starting value included: scan([1, 2, 3]) from(0) { a, x => a + x } is [0, 1, 3, 6]
+        "scan:from" => {
+            arity(name, a, 3)?;
+            let mut acc = a[1].clone();
+            let mut out = vec![acc.clone()];
+            for v in it.iter(&a[0])? {
+                acc = it.apply(&a[2], vec![acc, v])?;
+                out.push(acc.clone());
+            }
+            Value::list(out)
+        }
+        "flatMap" => {
+            arity(name, a, 2)?;
+            let mut out = Vec::new();
+            for v in it.iter(&a[0])? {
+                out.extend(it.iter(&it.apply(&a[1], vec![v])?)?);
+            }
+            Value::list(out)
+        }
         _ => return Err(format!("unknown function '{}'", name.replace(':', " "))),
     })
 }
