@@ -468,7 +468,9 @@ impl Parser {
                     break;
                 }
             }
+            let not_in = self.is_op("!") && matches!(self.peek_at(1), Tok::Ident(s) if s == "in");
             let (op, prec) = match self.peek() {
+                _ if not_in => ("!in".to_string(), 10),
                 Tok::Op(op) => match bin_prec(op) {
                     Some(p) => (op.clone(), p),
                     None => break,
@@ -481,6 +483,13 @@ impl Parser {
             }
             let line = self.line();
             self.advance();
+            if not_in {
+                self.advance();
+                let r = self.binary(prec + 1)?;
+                let inside = Expr::BinOp { op: "in".into(), l: Box::new(l), r: Box::new(r), line };
+                l = Expr::Unary { op: "!".into(), e: Box::new(inside), line };
+                continue;
+            }
             if op == ".." || op == "..<" {
                 let hi = if self.starts_expr() { Some(Box::new(self.binary(prec + 1)?)) } else { None };
                 l = Expr::Range { lo: Box::new(l), hi, inclusive: op == ".." };

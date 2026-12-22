@@ -66,7 +66,7 @@ fn _bfs(starts, goal, nbrs) {
     var next = []
     for n in frontier {
       for m in nbrs(n) {
-        if !(m in dist) {
+        if m !in dist {
           dist[m] = d
           prev[m] = n
           if _hits(goal, m) { return (dist, prev, m) }
@@ -112,7 +112,7 @@ fn components(nodes, nbrs) {
   var seen = #[]
   var out = []
   for n in nodes {
-    if !(n in seen) {
+    if n !in seen {
       group = floodfill(n, nbrs)
       seen += group
       out += [group]
@@ -126,7 +126,7 @@ fn dfs(start, nbrs) {
   var seen = #[]
   var order = []
   visit = { n =>
-    if !(n in seen) {
+    if n !in seen {
       seen += #[n]
       order += [n]
       for m in nbrs(n) { visit(m) }
@@ -141,7 +141,7 @@ fn toposort(nodes, needs) {
   var seen = #[]
   var order = []
   visit = { n =>
-    if !(n in seen) {
+    if n !in seen {
       seen += #[n]
       for m in needs(n) { visit(m) }
       order += [n]
@@ -152,25 +152,23 @@ fn toposort(nodes, needs) {
 }
 
 # Weighted search. The block gives (neighbour, cost) pairs; costs must not be negative.
-# The queue is a set of (estimate, cost, node): a set is ordered, so first() is the cheapest.
+# The queue is a heap of (estimate, cost, node), so pop() hands back the most promising node.
 fn _dijkstra(start, goal, h, edges) {
   var dist = [start: 0]
   var prev = [:]
   var done = #[]
-  var queue = #[(h(start), 0, start)]
+  var queue = heap([(h(start), 0, start)])
   while len(queue) > 0 {
-    top = first(queue)
-    queue -= #[top]
-    (_, d, n) = top
+    (_, d, n) = pop(queue)
     if n in done { continue }
     done += #[n]
     if _hits(goal, n) { return (dist, prev, n) }
     for (m, w) in edges(n) {
       nd = d + w
-      if !(m in dist) || nd < dist[m] {
+      if m !in dist || nd < dist[m] {
         dist[m] = nd
         prev[m] = n
-        queue += #[(nd + h(m), nd, m)]
+        push(queue, (nd + h(m), nd, m))
       }
     }
   }
@@ -205,4 +203,13 @@ fn bisect(lo, hi, ok) {
     if ok(mid) { b = mid } else { a = mid + 1 }
   }
   a
+}
+
+# ---------- numbers ----------
+
+# Chinese remainder: crt([(r1, m1), (r2, m2), ...]) is (x, m) where x % mi == ri for every pair
+# and m is the product of the moduli, which must share no factors.
+fn crt(pairs) = pairs |> reduce { (r1, m1), (r2, m2) =>
+  k = ((r2 - r1) * inverse(m1) mod(m2)) % m2
+  ((r1 + m1 * k) % (m1 * m2), m1 * m2)
 }
