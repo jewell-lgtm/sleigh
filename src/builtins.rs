@@ -18,7 +18,7 @@ const NAMES: &[&str] = &[
     "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
     "ord", "chr", "int:base", "manhattan",
     "heap", "push", "pop", "shift", "matches", "md5", "merge:with", "cycle", "inverse:mod", "primes", "isPrime",
-    "factorize", "divisors", "scan:from", "flatMap",
+    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple",
 ];
 
 /// Builtins that change the var named by their first argument; see Interp::mutate.
@@ -587,6 +587,52 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             arity(name, a, 1)?;
             let mut seen = std::collections::BTreeSet::new();
             Value::list(it.iter(&a[0])?.into_iter().filter(|v| seen.insert(v.clone())).collect())
+        }
+        // from an endless sequence takeWhile takes lazily, stopping at the first failure
+        "takeWhile" if matches!(a.first(), Some(Value::Range(_, None) | Value::Iterate(_))) => {
+            arity(name, a, 2)?;
+            let mut out = Vec::new();
+            let mut cur = match &a[0] {
+                Value::Range(lo, _) => Value::Int(lo.clone()),
+                Value::Iterate(st) => st.0.clone(),
+                _ => unreachable!(),
+            };
+            while it.truthy(&it.apply(&a[1], vec![cur.clone()])?)? {
+                out.push(cur.clone());
+                cur = match &a[0] {
+                    Value::Iterate(st) => it.apply(&st.1, vec![cur])?,
+                    _ => it.binop("+", cur, int(1))?,
+                };
+            }
+            Value::list(out)
+        }
+        // put(xs, i, v): a copy with one slot changed. For a var, `xs[i] = v` does it in place.
+        "put" => {
+            arity(name, a, 3)?;
+            match (&a[0], &a[1]) {
+                (Value::Map(m), k) => {
+                    let mut m = (**m).clone();
+                    m.insert(k.clone(), a[2].clone());
+                    Value::Map(Rc::new(m))
+                }
+                (Value::List(xs) | Value::Tuple(xs), Value::Int(n)) => {
+                    let len = xs.len() as i64;
+                    let n = n.to_i64().unwrap_or(i64::MAX);
+                    let k = if n < 0 { len + n } else { n };
+                    if k < 0 || k >= len {
+                        return Err(format!("put: index {} out of bounds (len {})", n, len));
+                    }
+                    let mut ys = (**xs).clone();
+                    ys[k as usize] = a[2].clone();
+                    if matches!(a[0], Value::Tuple(_)) { Value::Tuple(Rc::new(ys)) } else { Value::list(ys) }
+                }
+                (v, k) => return Err(format!("cannot put at {:?} in a {}", k, v.type_name())),
+            }
+        }
+        "tuple" => {
+            arity(name, a, 1)?;
+            let xs = it.iter(&a[0])?;
+            if xs.is_empty() { Value::Unit } else { Value::Tuple(Rc::new(xs)) }
         }
         "takeWhile" | "dropWhile" => {
             arity(name, a, 2)?;

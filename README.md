@@ -157,7 +157,8 @@ xs |> fold(_) from(0) { acc, x => acc + x }
 - Integers never overflow.
 - `/` is exact: `1 / 3 + 1 / 6 == 1 / 2`. Whole results are plain ints. `//` is floor division, `num den floor ceil round` take a fraction apart.
 - `iterate(start) { step(it) }` is a lazy infinite sequence. `|> nth(1e9)` detects when the state repeats and skips ahead.
-- Tuples are vectors: `(1, 2) + (3, 4)`, `p - q`, `d * 3`, `-d`, `manhattan(p, q)`.
+- Tuples are vectors: `(1, 2) + (3, 4)`, `p - q`, `d * 3`, `d / 2`, `-d`, `(p + d) % dims(g)`, `manhattan(p, q)`.
+- Number literals: `1_000_000`, `1e9`, `0xff`, `0b1010`.
 
 **State and loops**
 
@@ -227,9 +228,9 @@ bisect(lo, hi) { ok(it) }                    # smallest n where ok turns true
 |---|---|
 | Text | `lines words paragraphs chars ints split trim join replace..with upper lower startsWith endsWith indexOf matches(s, regex) md5` |
 | Chars | `isDigit isAlpha isUpper isLower ord chr` |
-| Convert | `str int int(s) base(b) base list set` |
+| Convert | `str int int(s) base(b) base list set tuple` |
 | Sequences | `map filter fold(_) from(z) reduce sum product count any all min max minBy maxBy sort sortBy reverse unique scan(_) from(z) flatMap` |
-| Slicing | `first last take drop takeWhile dropWhile slice nth windows chunks zip enumerate flatten transpose repeat range(lo, hi, step)` |
+| Slicing | `first last take drop takeWhile dropWhile slice put nth windows chunks zip enumerate flatten transpose repeat range(lo, hi, step)` |
 | Choosing | `combinations(xs, k) permutations pairs` |
 | Maps | `keys values get(m, k) or(d) counts groupBy merge(a, b) with(f)`, `m + m2`, `m - #[keys]` |
 | Sets | `+ - &`, `in`, `!in`, `first` / `last` |
@@ -244,7 +245,9 @@ A function you define replaces a prelude function of the same name.
 **Syntax notes**
 
 - Comments start with `#`. `//` is floor division.
-- `|>` binds tighter than comparisons, so `xs |> sum == 6` works. A `|>` at the start of a line continues the previous expression.
+- `|>` binds tighter than comparisons, so `xs |> sum == 6` works.
+- A binary operator at the start of a line (`|>`, `&&`, `==`, `+`, anything but `-`) continues the previous expression.
+- `xs[1..3]` and `xs[2..]` slice lists, tuples and strings.
 - `&` and `|` bind looser than comparisons: write `(a & b) == 0`.
 - Statements end at the line end. There is no `;`.
 

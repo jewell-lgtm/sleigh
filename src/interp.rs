@@ -735,6 +735,13 @@ impl Interp {
             ("*", Tuple(a), k @ (Int(_) | Frac(..))) | ("*", k @ (Int(_) | Frac(..)), Tuple(a)) => {
                 Tuple(Rc::new(a.iter().map(|x| self.binop("*", x.clone(), k.clone())).collect::<R<_>>()?))
             }
+            // divide or wrap every component: by one number, or component by component
+            (op @ ("/" | "//" | "%"), Tuple(a), k @ (Int(_) | Frac(..))) => {
+                Tuple(Rc::new(a.iter().map(|x| self.binop(op, x.clone(), k.clone())).collect::<R<_>>()?))
+            }
+            (op @ ("//" | "%"), Tuple(a), Tuple(b)) if a.len() == b.len() => {
+                Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop(op, x.clone(), y.clone())).collect::<R<_>>()?))
+            }
             ("&", Int(a), Int(b)) => Int(a & b),
             ("|", Int(a), Int(b)) => Int(a | b),
             ("^", Int(a), Int(b)) => Int(a ^ b),
@@ -751,6 +758,18 @@ impl Interp {
 
     fn index(&self, v: &Value, i: &Value) -> R<Value> {
         match (v, i) {
+            // xs[1..3], xs[2..]: a slice, clipped to what is there
+            (Value::List(_) | Value::Tuple(_) | Value::Str(_), Value::Range(lo, hi)) => {
+                let xs = self.iter(v)?;
+                let clip = |n: &BigInt| n.to_usize().unwrap_or(if n.is_negative() { 0 } else { usize::MAX }).min(xs.len());
+                let (a, b) = (clip(lo), hi.as_ref().map_or(xs.len(), clip));
+                let part = xs[a..b.max(a)].to_vec();
+                Ok(match v {
+                    Value::Str(_) => Value::str(&part.iter().map(|c| c.to_string()).collect::<String>()),
+                    Value::Tuple(_) => Value::Tuple(Rc::new(part)),
+                    _ => Value::list(part),
+                })
+            }
             (Value::List(xs), Value::Int(n)) | (Value::Tuple(xs), Value::Int(n)) => {
                 let len = xs.len() as i64;
                 let n = n.to_i64().unwrap_or(i64::MAX);
@@ -833,6 +852,7 @@ impl Interp {
                 _ => false,
             },
             Pat::Tuple(ps) => match v {
+                Value::Unit => ps.is_empty(),
                 Value::Tuple(xs) if xs.len() == ps.len() => {
                     for (p, x) in ps.iter().zip(xs.iter()) {
                         if !self.match_pat(p, x, b)? {

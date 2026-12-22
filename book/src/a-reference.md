@@ -15,6 +15,8 @@ A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read
 | `1..5`, `1..<5`, `0..` | 1 to 5 inclusive; 1 to 4; endless |
 | `[f(x) for x in xs if ok(x)]` | comprehension; also `#[...]` and `[k: v for ...]` |
 | `xs[i]`, `m[k]`, `s[i]` | index; lists accept negative `i`; a missing map key is an error |
+| `xs[1..3]`, `xs[2..]`, `s[0..<3]` | slice of a list, tuple or string, clipped to what is there |
+| `0xff`, `0b1010`, `1_000`, `1e9` | number literals |
 | `x in xs`, `x !in xs` | membership in a list, set, map (keys), string, range |
 | `a \|> f(b)` | `f(a, b)` |
 | `{ it + 1 }`, `{ a, b => a + b }`, `_ + 1` | functions as values |
@@ -39,10 +41,13 @@ A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read
 | `+ \| - &` | sets | union, union, difference, intersection |
 | `-` | map, set | the map without those keys |
 | `+ -` | tuples of equal length | element by element |
-| `*` | tuple, number | scale |
+| `*` `/` `//` `%` | tuple, number | scale, divide or wrap every component |
+| `//` `%` | tuples of equal length | component by component: `(p + d) % dims(g)` wraps around a grid |
 | `-x`, `!b` | number or tuple; bool | negate; not |
 | `== != < > <= >=` | any two values | every value is ordered; values of different kinds order by kind |
 | `&& \|\|` | bools | short-circuit |
+
+An expression continues onto the next line when that line starts with a binary operator other than `-`: `|>`, `&&`, `||`, `==`, `+` and so on.
 
 Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / // %`, then anything else. A new operator takes the precedence of its first character. Note that `&` and `|` sit below the comparisons.
 
@@ -77,7 +82,7 @@ Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / 
 | `int(s) base(b)` | parse in base 2 to 36 |
 | `base(n, b)` | string of `n` in base `b` |
 | `digits(n)` | list of decimal digits |
-| `list(xs)`, `set(xs)` | collect any sequence |
+| `list(xs)`, `set(xs)`, `tuple(xs)` | collect any sequence |
 | `heap()`, `heap(xs)` | a priority queue |
 
 ## Sequences
@@ -101,7 +106,8 @@ Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / 
 | `first(xs)`, `last(xs)` | ends; cheap on sets and heaps |
 | `nth(xs, n)` | item at `n`; on `iterate` it skips cycles |
 | `take(xs, n)`, `drop(xs, n)` | prefix; the rest. `take` works on endless sequences |
-| `takeWhile(xs, f)`, `dropWhile(xs, f)` | split at the first failure |
+| `takeWhile(xs, f)`, `dropWhile(xs, f)` | split at the first failure. `takeWhile` works on endless sequences |
+| `put(xs, i, v)` | a copy of a list, tuple or map with one slot changed |
 | `slice(xs, lo, hi)` | items `lo` up to but not including `hi`; a string gives a string |
 | `windows(xs, n)`, `chunks(xs, n)` | overlapping runs; consecutive pieces. Strings give strings |
 | `zip(xs, ys)` | list of pairs, as long as the shorter |

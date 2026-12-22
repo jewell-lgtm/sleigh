@@ -459,11 +459,16 @@ impl Parser {
     fn binary(&mut self, min: u8) -> PResult<Expr> {
         let mut l = self.unary()?;
         loop {
-            // a `|>` at the start of the next line continues the expression
-            if *self.peek() == Tok::Newline && min <= PIPE_PREC {
+            // A binary operator at the start of the next line continues the expression: `|>`, `&&`,
+            // `==`, `+` ... but not `-` or `!`, which could just as well begin a new statement.
+            if *self.peek() == Tok::Newline {
                 let save = self.pos;
                 self.skip_nl();
-                if !self.is_op("|>") {
+                let continues = match self.peek() {
+                    Tok::Op(op) => op != "-" && op != "!" && bin_prec(op).is_some_and(|p| p >= min),
+                    _ => false,
+                };
+                if !continues {
                     self.pos = save;
                     break;
                 }
