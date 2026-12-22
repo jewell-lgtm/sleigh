@@ -441,7 +441,7 @@ impl Parser {
             if *self.peek() == Tok::Eq && !matches!(pat, Pat::Int(_) | Pat::Str(_) | Pat::Char(_) | Pat::Bool(_)) {
                 self.advance();
                 self.skip_nl();
-                return Ok(Stmt::Let(pat, self.expr()?));
+                return Ok(Stmt::Let(pat, self.expr()?, line));
             }
         }
         self.pos = save;
@@ -461,7 +461,7 @@ impl Parser {
             (Some(op), Expr::Var(name, _)) => Ok(Stmt::OpAssign { name: name.clone(), op, value, line }),
             (None, _) => {
                 let pat = expr_to_pat(&e).ok_or_else(|| format!("{}: invalid assignment target", line))?;
-                Ok(Stmt::Let(pat, value))
+                Ok(Stmt::Let(pat, value, line))
             }
             _ => Err(format!("{}: invalid assignment target", line)),
         }

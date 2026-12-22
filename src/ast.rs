@@ -91,7 +91,7 @@ pub struct Arm {
 #[derive(Debug, Clone)]
 pub enum Stmt {
     /// `x = e`: reassigns the nearest `var` of that name, otherwise binds in this scope
-    Let(Pat, Expr),
+    Let(Pat, Expr, usize),
     /// `var x = e`: a binding that inner scopes may reassign
     Var(Pat, Expr),
     /// `x += e`

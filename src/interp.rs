@@ -163,7 +163,7 @@ impl Interp {
     fn exec(&self, s: &Stmt, env: &Env) -> R<Value> {
         match s {
             // `xs = xs + more` on a var: update in place, as `xs += more` does, not copy
-            Stmt::Let(Pat::Var(n), Expr::BinOp { op, l, r, line })
+            Stmt::Let(Pat::Var(n), Expr::BinOp { op, l, r, line }, _)
                 if (op == "+" || op == "-")
                     && matches!(&**l, Expr::Var(m, _) if m == n)
                     && env.var_scope(n, false).zip(env.owner(n)).is_some_and(|(a, b)| Rc::ptr_eq(&a.0, &b.0)) =>
@@ -175,11 +175,11 @@ impl Interp {
                 scope.set(n, new);
                 Ok(Value::Unit)
             }
-            Stmt::Let(p, e) => {
+            Stmt::Let(p, e, line) => {
                 let v = self.eval(e, env)?;
                 let mut b = Vec::new();
-                if !self.match_pat(p, &v, &mut b)? {
-                    return Err(format!("pattern did not match {:?}", v));
+                if !self.match_pat(p, &v, &mut b).map_err(|e| self.with_line(*line, e))? {
+                    return Err(self.with_line(*line, format!("pattern did not match {:?}", v)));
                 }
                 for (k, v) in b {
                     if let Err(v) = env.assign(&k, v) {
