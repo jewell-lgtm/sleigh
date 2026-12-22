@@ -33,6 +33,20 @@ MILESTONES = [
         "I can merge, intersect and sweep ranges instead of listing their members",
         "I can estimate whether brute force will finish before I run it",
     ]),
+    (21, "I can attack a puzzle I have not seen", "Chapters 18 to 21", [
+        "Before coding I can say the output, the state, and the size of the search in one line each",
+        "I can tell from the statement which technique it wants, and name the signal that told me",
+        "I know when to use plain recursion, `memo fn`, my own map, or a bottom-up table, and why",
+        "When stuck I have a list of things to try instead of staring",
+        "I can estimate how long naive code will take at part 2's scale before I run it, and say what to change",
+        "I ask \"does order matter, and does twice the action do twice as much?\" and recognise equations when the answer says so",
+    ]),
+    (23, "I know the deep cuts", "Chapters 22 and 23", [
+        "I can tell from the question whether a graph wants components, a spanning tree, all-pairs distances, cliques or a tour",
+        "I can write union-find from memory",
+        "I recognise independent cycles lining up, and reach for `lcm` or `crt` instead of simulating",
+        "I can follow one position through a rearrangement and apply it a quadrillion times",
+    ]),
 ]
 
 def plain(s):
@@ -45,7 +59,7 @@ def short(s, n=90):
     return first if len(first) <= n else first[: n - 1].rstrip() + "…"
 
 chapters = []
-for path in sorted(glob.glob(os.path.join(root, "[01][0-9]-*.md"))):
+for path in sorted(glob.glob(os.path.join(root, "[0-9][0-9]-*.md"))):
     num = int(os.path.basename(path)[:2])
     if num == 0:
         continue
@@ -81,7 +95,7 @@ web = ["# Your progress", "",
        "Each exercise also has its own box in its chapter; the two stay in step.", "",
        '<p id="progress-total" class="progress-total"></p>', ""]
 txt = ["# Sleigh for Puzzles: progress", "",
-       "Tick with `rx` on the space between the brackets. The book: `~/sleighbook/read`", ""]
+       "The same list as the book's progress page, to tick off in an editor.", ""]
 
 mi = 0
 for ch in chapters:
