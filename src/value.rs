@@ -11,6 +11,8 @@ pub enum Value {
     Unit,
     Bool(bool),
     Int(BigInt),
+    /// exact fraction in lowest terms, denominator > 1 (whole results are always Int)
+    Frac(BigInt, BigInt),
     Char(char),
     Str(Rc<str>),
     Tuple(Rc<Vec<Value>>),
@@ -101,7 +103,7 @@ impl Value {
         match self {
             Value::Unit => 0,
             Value::Bool(_) => 1,
-            Value::Int(_) => 2,
+            Value::Int(_) | Value::Frac(..) => 2,
             Value::Char(_) => 3,
             Value::Str(_) => 4,
             Value::Tuple(_) => 5,
@@ -120,6 +122,7 @@ impl Value {
             Value::Unit => "unit",
             Value::Bool(_) => "bool",
             Value::Int(_) => "int",
+            Value::Frac(..) => "frac",
             Value::Char(_) => "char",
             Value::Str(_) => "str",
             Value::Tuple(_) => "tuple",
@@ -130,6 +133,26 @@ impl Value {
             Value::Range(..) => "range",
             Value::Iterate(_) => "sequence",
             Value::Closure(_) | Value::Func(_) => "fn",
+        }
+    }
+    /// n/d in lowest terms; an Int when it comes out whole. d must not be zero.
+    pub fn ratio(n: BigInt, d: BigInt) -> Value {
+        use num_integer::Integer;
+        use num_traits::{One, Signed};
+        let g = n.gcd(&d);
+        let (mut n, mut d) = (n / &g, d / &g);
+        if d.is_negative() {
+            n = -n;
+            d = -d;
+        }
+        if d.is_one() { Value::Int(n) } else { Value::Frac(n, d) }
+    }
+    /// (numerator, denominator) of an int or frac
+    pub fn as_ratio(&self) -> Option<(BigInt, BigInt)> {
+        match self {
+            Value::Int(i) => Some((i.clone(), BigInt::from(1))),
+            Value::Frac(n, d) => Some((n.clone(), d.clone())),
+            _ => None,
         }
     }
     pub fn str(s: &str) -> Value {
@@ -147,6 +170,9 @@ impl Ord for Value {
             (Unit, Unit) => Ordering::Equal,
             (Bool(a), Bool(b)) => a.cmp(b),
             (Int(a), Int(b)) => a.cmp(b),
+            (Int(a), Frac(n, d)) => (a * d).cmp(n),
+            (Frac(n, d), Int(b)) => n.cmp(&(b * d)),
+            (Frac(a, b), Frac(c, d)) => (a * d).cmp(&(c * b)),
             (Char(a), Char(b)) => a.cmp(b),
             (Str(a), Str(b)) => a.cmp(b),
             (Tuple(a), Tuple(b)) | (List(a), List(b)) => a.cmp(b),
@@ -191,6 +217,7 @@ impl fmt::Debug for Value {
             Unit => write!(f, "()"),
             Bool(b) => write!(f, "{}", b),
             Int(i) => write!(f, "{}", i),
+            Frac(n, d) => write!(f, "{}/{}", n, d),
             Char(c) => write!(f, "{:?}", c),
             Str(s) => write!(f, "{:?}", s),
             Tuple(xs) => {

@@ -362,6 +362,7 @@ impl Interp {
                 }
                 match (op.as_str(), v) {
                     ("-", Value::Int(i)) => Value::Int(-i),
+                    ("-", Value::Frac(n, d)) => Value::Frac(-n, d),
                     ("!", Value::Bool(b)) => Value::Bool(!b),
                     (op, v) => return Err(with_line(*line, format!("no unary {} for {}", op, v.type_name()))),
                 }
@@ -655,14 +656,23 @@ impl Interp {
                 }
                 Int(a.mod_floor(&b))
             }
-            ("/", Int(a), Int(b)) => {
-                if b.is_zero() {
+            // exact arithmetic: `/` never rounds, and anything touching a fraction stays exact
+            (op @ ("+" | "-" | "*" | "/" | "//" | "%"), a @ (Int(_) | Frac(..)), b @ (Int(_) | Frac(..))) => {
+                let ((an, ad), (bn, bd)) = (a.as_ratio().unwrap(), b.as_ratio().unwrap());
+                if bn.is_zero() && matches!(op, "/" | "//" | "%") {
                     return Err("division by zero".into());
                 }
-                if (&a % &b).is_zero() {
-                    Int(a / b)
-                } else {
-                    return Err(format!("{}/{} is a fraction — fractions aren't in the PoC yet (use //)", a, b));
+                match op {
+                    "+" => Value::ratio(&an * &bd + &bn * &ad, ad * bd),
+                    "-" => Value::ratio(&an * &bd - &bn * &ad, ad * bd),
+                    "*" => Value::ratio(an * bn, ad * bd),
+                    "/" => Value::ratio(an * bd, ad * bn),
+                    // floor(a / b), and the remainder that goes with it
+                    _ => {
+                        let (qn, qd) = Value::ratio(&an * &bd, &ad * &bn).as_ratio().unwrap();
+                        let q = qn.div_floor(&qd);
+                        if op == "//" { Int(q) } else { Value::ratio(&an * &bd - &q * &bn * &ad, ad * bd) }
+                    }
                 }
             }
             ("+", Str(a), Str(b)) => Value::str(&format!("{}{}", a, b)),
@@ -763,7 +773,7 @@ impl Interp {
             Pat::Typed(n, ty) => {
                 let ok = match (ty.as_str(), v) {
                     (t, v) if t == v.type_name() => true,
-                    ("num", Value::Int(_)) => true,
+                    ("num", Value::Int(_) | Value::Frac(..)) => true,
                     ("any", _) => true,
                     (t, Value::Variant(name, _)) => {
                         self.types.get(t).map_or(false, |vs| vs.iter().any(|x| **x == **name))
