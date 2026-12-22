@@ -43,6 +43,9 @@ fn bin_prec(op: &str) -> Option<u8> {
     if op == "|>" {
         return Some(PIPE_PREC);
     }
+    if op == "**" {
+        return Some(17);
+    }
     if op == ".." || op == "..<" {
         return Some(12);
     }
@@ -515,7 +518,7 @@ impl Parser {
                 continue;
             }
             self.skip_nl();
-            let r = self.binary(prec + 1)?;
+            let r = self.binary(if op == "**" { prec } else { prec + 1 })?;
             l = if op == "|>" {
                 Expr::Pipe { l: Box::new(l), r: Box::new(r), line }
             } else {

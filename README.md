@@ -251,6 +251,8 @@ A function you define with the name of a prelude function is the one your code c
 - `|>` binds tighter than comparisons, so `xs |> sum == 6` works.
 - A binary operator at the start of a line (`|>`, `&&`, `==`, `+`, anything but `-`) continues the previous expression.
 - `xs[1..3]` and `xs[2..]` slice lists, tuples and strings.
+- `b ** e` is `pow`. A name used twice in a pattern, `(a, a)`, matches only when both places hold equal values.
+- `find` gives `()` when nothing matches; `fail("message")` stops with an error; an error inside a library function is reported at your line that called it.
 - `<` and friends only order values of the same kind. `1 < 2 < 3` is an error, not a surprise.
 - A function you define with the name of a native built-in adds overloads to it. With the name of a prelude function it takes that name over in your code; the prelude itself keeps its own.
 - `&` and `|` bind looser than comparisons: write `(a & b) == 0`.

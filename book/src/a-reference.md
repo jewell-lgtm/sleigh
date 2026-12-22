@@ -51,7 +51,7 @@ A function marked **(prelude)** is written in Sleigh, in `src/prelude.slg`. Read
 
 An expression continues onto the next line when that line starts with a binary operator other than `-`: `|>`, `&&`, `||`, `==`, `+` and so on.
 
-Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / // %`, then anything else. A new operator takes the precedence of its first character. Note that `&` and `|` sit below the comparisons.
+Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / // %`, `**`, then anything else. `**` is `pow` and groups to the right; a leading minus binds tighter still, so write `-(2 ** 2)`. A new operator takes the precedence of its first character. Note that `&` and `|` sit below the comparisons.
 
 ## Text
 
@@ -107,7 +107,8 @@ Loosest to tightest: `|`, `&`, `== !=`, `< > <= >= in`, `|>`, `..`, `+ -`, `* / 
 | `find(xs, f)` | first item that passes; works on endless sequences; `()` if a finite one has none |
 | `first(xs)`, `last(xs)` | ends; cheap on sets and heaps |
 | `nth(xs, n)` | item at `n`; on `iterate` it skips cycles, storing nothing on the way |
-| `take(xs, n)`, `drop(xs, n)` | prefix; the rest. `take` works on endless sequences |
+| `take(xs, n)`, `drop(xs, n)` | prefix; the rest. `take` works on endless sequences; from a string both give a string |
+| `fail(message)` | stop with an error |
 | `takeWhile(xs, f)`, `dropWhile(xs, f)` | split at the first failure. `takeWhile` works on endless sequences |
 | `put(xs, i, v)` | a copy of a list, tuple or map with one slot changed |
 | `slice(xs, lo, hi)` | items `lo` up to but not including `hi`; a string gives a string |
@@ -155,12 +156,12 @@ These need a `var`, and change it in place.
 
 | Function | Result |
 |---|---|
-| `abs(n)`, `sign(n)` | magnitude; -1, 0 or 1 |
+| `abs(n)`, `sign(n)` | magnitude; -1, 0 or 1. On a tuple, of each component |
 | `gcd(a, b)`, `lcm(a, b)` | |
-| `pow(b, e)` | exact power, `e` a non-negative int |
+| `pow(b, e)`, `b ** e` | exact power, `e` a non-negative int |
 | `pow(b, e) mod(m)` | modular power, fast for huge `e` |
 | `inverse(a) mod(m)` | the `x` with `a * x % m == 1` |
-| `crt(pairs)` **(prelude)** | from `[(r, m), ...]` the `(x, M)` with `x % m == r` for each pair |
+| `crt(pairs)` **(prelude)** | from `[(r, m), ...]` the `(x, M)` with `x % m == r` for each pair; the moduli may share factors; `()` if no `x` exists |
 | `sqrt(n)` | integer square root, rounded down |
 | `primes(n)` | every prime up to `n` |
 | `isPrime(n)` | bool |
@@ -200,7 +201,7 @@ All **(prelude)**. The trailing block receives a node and returns its neighbours
 | `floodfill(start) { ... }` | set of reachable nodes |
 | `components(nodes) { ... }` | list of sets of connected nodes |
 | `dfs(start) { ... }` | nodes in depth-first order |
-| `toposort(nodes) { needs(it) }` | every node after the nodes it needs |
+| `toposort(nodes) { needs(it) }` | every node after the nodes it needs; an error if they go round in a circle |
 | `dijkstra(start) { [(next, cost), ...] }` | map from each reachable node to its cheapest cost |
 | `dijkstra(start) to(goal) { ... }` | cheapest cost |
 | `cheapestPath(start) to(goal) { ... }` | `(cost, nodes)` |

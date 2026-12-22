@@ -23,3 +23,36 @@ test "a long walk with a growing state" {
   end = iterate([0: 0]) { it + [len(it): 1] } |> nth(5000)
   len(end) == 5001
 }
+
+# a name used twice in a pattern means "the same value again"
+fn same((a, a)) = true
+fn same(_) = false
+test same((2, 2)) && !same((1, 2))
+fn third(xs) = match xs {
+  case [x, x, y] => y
+  case _ => 0
+}
+test third([3, 3, 4]) == 4 && third([3, 5, 4]) == 0
+
+# a piece of a string is a string
+test take("sleigh", 3) == "sle" && drop("sleigh", 3) == "igh"
+
+# vectors: abs and sign work on each component
+test abs((-3, 4)) == (3, 4) && sign((-3, 0)) == (-1, 0)
+
+# ** is pow, grouping to the right and binding tighter than *
+test 2 ** 10 == 1024 && 2 ** 3 ** 2 == 512 && 2 * 3 ** 2 == 18 && (1 / 2) ** 2 == 1 / 4
+
+# crt copes with moduli that share a factor, and says () when there is no answer
+test crt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+test crt([(2, 4), (4, 6)]) == (10, 12) && crt([(1, 4), (2, 6)]) == ()
+
+# toposort refuses a cycle
+test toposort([1, 2, 3]) { [1: [2], 2: [3], 3: []][it] } == [3, 2, 1]
+
+# x = x + [..] on a var no longer copies
+test "appending the long way" {
+  var xs = []
+  for i in 0..<50000 { xs = xs + [i] }
+  len(xs) == 50000
+}

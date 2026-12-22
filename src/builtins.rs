@@ -18,7 +18,7 @@ const NAMES: &[&str] = &[
     "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
     "ord", "chr", "int:base", "manhattan",
     "heap", "push", "pop", "shift", "matches", "md5", "merge:with", "cycle", "inverse:mod", "primes", "isPrime",
-    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple",
+    "factorize", "divisors", "scan:from", "flatMap", "put", "tuple", "fail",
 ];
 
 /// Builtins that change the var named by their first argument; see Interp::mutate.
@@ -344,6 +344,15 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         }
         "first" => it.iter(&a[0])?.into_iter().next().ok_or("first of empty collection")?,
         "last" => it.iter(&a[0])?.into_iter().last().ok_or("last of empty collection")?,
+        "fail" => return Err(a.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" ")),
+        // a piece of a string is a string
+        "take" | "drop" if matches!(a.first(), Some(Value::Str(_))) => {
+            arity(name, a, 2)?;
+            let n = big_to_usize(&want_int(&a[1])?)?;
+            let Value::Str(s) = &a[0] else { unreachable!() };
+            let part: String = if name == "take" { s.chars().take(n).collect() } else { s.chars().skip(n).collect() };
+            Value::str(&part)
+        }
         "take" => {
             arity(name, a, 2)?;
             let n = big_to_usize(&want_int(&a[1])?)?;
@@ -429,6 +438,11 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             let n = want_int(&a[0])?;
             let b = want_int(&a[1])?.to_u32().filter(|b| (2..=36).contains(b)).ok_or("base must be 2..36")?;
             Value::str(&n.to_str_radix(b))
+        }
+        // on a vector, each component
+        "abs" | "sign" if matches!(a.first(), Some(Value::Tuple(_))) => {
+            let Value::Tuple(xs) = &a[0] else { unreachable!() };
+            Value::Tuple(Rc::new(xs.iter().map(|x| call(it, name, vec![x.clone()])).collect::<R<_>>()?))
         }
         "abs" => match &a[0] {
             Value::Frac(n, d) => Value::Frac(n.abs(), d.clone()),
