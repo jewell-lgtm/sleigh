@@ -89,7 +89,19 @@ pub struct Arm {
 
 #[derive(Debug, Clone)]
 pub enum Stmt {
+    /// `x = e`: reassigns the nearest `var` of that name, otherwise binds in this scope
     Let(Pat, Expr),
+    /// `var x = e`: a binding that inner scopes may reassign
+    Var(Pat, Expr),
+    /// `x += e`
+    OpAssign { name: String, op: String, value: Expr, line: usize },
+    /// `m[k] = e`, `m[k][j] += e`
+    SetIndex { name: String, path: Vec<Expr>, op: Option<String>, value: Expr, line: usize },
+    While(Expr, Expr),
+    For(Pat, Expr, Expr),
+    Break,
+    Continue,
+    Return(Option<Expr>),
     Expr(Expr),
 }
 
