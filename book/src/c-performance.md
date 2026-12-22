@@ -15,7 +15,7 @@ $ echo "while 1000000" | sleigh book/examples/perf/loops.slg -
 421.5ms
 ```
 
-`sh book/examples/perf/run.sh` runs them all, which takes a few minutes. The numbers below are from one run of that script on an Apple M3 laptop, with the release build of the interpreter. They wobble by ten or twenty per cent from run to run, so read them as "about".
+`sh book/examples/perf/run.sh` runs them all, which takes a few minutes. The numbers below are from one run of that script on a recent laptop, with the release build of the interpreter. They wobble by ten or twenty per cent from run to run, so read them as "about".
 
 ## Loops and calls
 
@@ -95,9 +95,9 @@ An open n × n grid, corner to corner, using the prelude's searches. The Dijkstr
 
 | Search | 50 × 50 | 100 × 100 | 200 × 200 |
 |---|---|---|---|
-| `bfs ... to` | 29 ms | 99 ms | 390 ms |
-| `dijkstra ... to` | 44 ms | 176 ms | 710 ms |
-| `astar ... to ... by` | 47 ms | 179 ms | 720 ms |
+| `bfs ... to` | 28 ms | 99 ms | 400 ms |
+| `dijkstra ... to` | 44 ms | 168 ms | 690 ms |
+| `astar ... to ... by` | 46 ms | 178 ms | 740 ms |
 
 That is about 100,000 nodes a second for `bfs` and 55,000 for `dijkstra`. Most of it is not the search: it is the neighbour block, which builds four tuples and tests them, plus two map updates per node. A\* does no better than Dijkstra here because the goal is in the far corner and there are no walls, so there is nothing for the estimate to rule out.
 
@@ -144,19 +144,16 @@ The programs in `copies.slg` build a collection of n items one at a time. In-pla
 {{#include ../examples/perf/copies.slg:shared}}
 ```
 
-| How the collection grows | n = 20,000 | n = 40,000 | |
+| How the collection grows | n = 10,000 | n = 20,000 | |
 |---|---|---|---|
-| `xs += [i]` | 10 ms | 20 ms | in place |
-| `xs = xs + [i]` | 1.1 s | 4.9 s | copies |
-| `last = xs` then `xs += [i]` | 1.1 s | 7.9 s | copies |
-| `xs = grow(xs, i)`, a fn returning `xs + [x]` | 1.2 s | 5.2 s | copies |
-| `fold ... { acc, i => acc + [i] }` | 1.1 s | 5.5 s | copies |
-| `m[i] = i` | 13 ms | 28 ms | in place |
-| `m += [i: i]` | 15 ms | 30 ms | in place |
-| `m = m + [i: i]` | 6.9 s | 23.7 s | copies |
-
-| | n = 10,000 | n = 20,000 | |
-|---|---|---|---|
+| `xs += [i]` | 5 ms | 9 ms | in place |
+| `xs = xs + [i]` | 0.24 s | 1.0 s | copies |
+| `last = xs` then `xs += [i]` | 0.24 s | 1.0 s | copies |
+| `xs = grow(xs, i)`, a fn returning `xs + [x]` | 0.24 s | 1.0 s | copies |
+| `fold ... { acc, i => acc + [i] }` | 0.24 s | 1.0 s | copies |
+| `m[i] = i` | 6 ms | 11 ms | in place |
+| `m += [i: i]` | 8 ms | 13 ms | in place |
+| `m = m + [i: i]` | 0.85 s | 3.5 s | copies |
 | `s += #[i]` | 7 ms | 13 ms | in place |
 | `s = s + #[i]` | 0.56 s | 2.2 s | copies |
 | `m[i % 10] += [i]`, a list inside a map | 7 ms | 12 ms | in place |
@@ -164,7 +161,7 @@ The programs in `copies.slg` build a collection of n items one at a time. In-pla
 
 What this says:
 
-- **`xs = xs + [x]` is not `xs += [x]`.** The first builds a new list from the old one every time. Sleigh does not spot that the old one is about to be thrown away. Always write `+=`. The same goes for maps and sets, where the copy is dearer still: at 20,000 entries `m = m + [k: v]` is five hundred times slower than `m[k] = v`.
+- **`xs = xs + [x]` is not `xs += [x]`.** The first builds a new list from the old one every time. Sleigh does not spot that the old one is about to be thrown away. Always write `+=`. The same goes for maps and sets, where the copy is dearer still: at 20,000 entries `m = m + [k: v]` is three hundred times slower than `m[k] = v`.
 - **A second reference forces a copy.** If you save `xs` anywhere (another name, a list of snapshots, a tuple in a queue) the next update to `xs` copies it. That is what makes snapshots safe, and it is the price of them. Saving one snapshot per step of a long loop is quadratic.
 - **Passing a collection to your own function and getting a bigger one back copies.** While the function runs, the caller still holds the original. Growing a collection is best done in the scope that owns the `var`.
 - **`fold` with `acc + [x]` copies** on every step. For a result of a few hundred items nobody will notice. For tens of thousands, use a comprehension, `map`, `flatMap` or a `var` with `+=`.
@@ -172,7 +169,7 @@ What this says:
 
 ## Lists: which operations are cheap
 
-Lists are arrays. Indexing with `xs[i]` and `xs[-1]`, appending and `pop` are constant-time. Three things are not, and the first two are easy to miss.
+Lists are arrays. Indexing with `xs[i]` and `xs[-1]`, `len`, `first`, `last`, appending and `pop` are constant-time. Three things are not.
 
 **`shift` is O(n).** Taking the first item moves all the others down.
 
@@ -180,24 +177,27 @@ Lists are arrays. Indexing with `xs[i]` and `xs[-1]`, appending and `pop` are co
 |---|---|
 | 20,000 | 0.25 s |
 | 40,000 | 0.98 s |
-| 80,000 | 3.9 s |
+| 80,000 | 4.0 s |
 
 A list is fine as a queue while it holds a few hundred items. For a long breadth-first search, do what the prelude does: keep the current frontier as a list, loop over it, and build the next frontier with `+=`. No `shift` is needed.
 
-**`len`, `first` and `last` of a list are O(n)** in this version of the interpreter. They walk the list rather than reading a stored length. On a list of 10,000 items each call takes about 45 microseconds, hundreds of times the cost of `xs[-1]`. On sets, maps and heaps the same three are constant-time. This matters in exactly one place, a loop condition:
+**`x in xs` on a list is a linear search.** If you test membership more than a handful of times, make it a set.
+
+**Slices and rest patterns copy.** `xs[1..]`, `drop(xs, 1)` and the `...rest` of a pattern `[x, ...rest]` each build a new list. That is harmless once, and quadratic when a recursion does it at every level:
 
 ```sleigh
-{{#include ../examples/perf/collections.slg:drain}}
+{{#include ../examples/perf/recursion.slg:rest}}
 ```
 
-| Popping every item of a list | 20,000 | 40,000 |
+| Summing a list of | 4,000 | 8,000 |
 |---|---|---|
-| `while len(xs) > 0` | 0.91 s | 3.6 s |
-| `while xs != []` | 12 ms | 20 ms |
+| `[x, ...rest]` recursion | 83 ms | 370 ms |
+| recursion on an index | 10 ms | 18 ms |
+| `fold` | 2 ms | 3 ms |
 
-On a long list, test for empty with `xs != []`, read the ends with `xs[0]` and `xs[-1]`, and if you need the length repeatedly, keep it in a variable.
+The head-and-rest style is pleasant to read and fine for lists of a few hundred items, which covers most recursive puzzle code. For long lists pass an index, or better, let a builtin walk the list.
 
-**`x in xs` on a list is a linear search.** If you test membership more than a handful of times, make it a set.
+Depth is not the problem. The index version recursing 100,000 levels deep takes 0.2 s, and Sleigh allows 400,000 nested calls before it concludes that a base case is missing.
 
 ## Sets and heaps as queues
 
@@ -210,8 +210,8 @@ On a long list, test for empty with `xs != []`, read the ends with `xs[0]` and `
 | `iterate` over a map that gains one entry per step | Time |
 |---|---|
 | 1,000 steps | 0.17 s |
-| 2,000 steps | 0.84 s |
-| 20,000 steps | over five minutes |
+| 2,000 steps | 0.85 s |
+| 20,000 steps | 4.6 minutes |
 
 Every one of those maps is kept, and since each is held, each step has to copy the map before adding to it. If the state is a large collection and you do not expect a cycle, use a `var` and a `for` loop and update in place. If you do expect a cycle, see whether a smaller summary of the state (a tuple of the few numbers that determine the future) can stand in for it.
 
@@ -225,12 +225,12 @@ Search and memoisation put states into maps and sets, where they are compared ov
 
 | A four-field state as | Build 200,000 | Build, insert and look up 100,000 |
 |---|---|---|
-| tuple | 168 ms | 362 ms |
-| list | 164 ms | 377 ms |
-| map with four keys | 193 ms | 710 ms |
-| string | 383 ms | 500 ms |
+| tuple | 165 ms | 367 ms |
+| list | 163 ms | 391 ms |
+| map with four keys | 193 ms | 764 ms |
+| string | 396 ms | 660 ms |
 
-Taking off the building, the set operations on map-shaped states cost nearly three times those on tuples. Strings compare quickly but are slow to build. Use tuples of ints. Leave out anything that does not affect the future, and anything that can be recomputed from the rest: every field you remove also shrinks the number of distinct states, which is the larger saving by far.
+Taking off the building, the set operations on map-shaped states cost nearly three times those on tuples. Strings are the slowest to build. Use tuples of ints. Leave out anything that does not affect the future, and anything that can be recomputed from the rest: every field you remove also shrinks the number of distinct states, which is the larger saving by far.
 
 ## Reduce the problem first
 

@@ -66,17 +66,17 @@ error broken-semicolon.txt:2:8: unexpected character ';'
 
 A statement ends at the end of its line. One statement per line.
 
-### A line that starts with an operator
+### A line that starts with a minus
 
 ```sleigh
-{{#include ../examples/gotchas/broken-continuation.txt}}
+{{#include ../examples/gotchas/broken-minus.txt}}
 ```
 
 ```text
-error broken-continuation.txt:3:5: expected expression (found Op("+"))
+10
 ```
 
-Because a statement ends at the newline, `total = 1 + 2` is complete and the next line starts with a stray `+`. Only `|>` may begin a continuation line. For other operators, leave the operator at the end of the line above, which tells Sleigh more is coming.
+**Silent.** A statement ends at the end of its line, unless the next line starts with a binary operator (`|>`, `+`, `*`, `&&`, `==` and the rest), in which case it carries on. The one exception is `-`, because a line that starts with a minus is far more often a negative value on its own line, such as the last line of a function. So here `total` is 10, and `- 3` is a separate statement that computes -3 and throws it away. Put the minus at the end of the line above: a trailing operator always continues.
 
 ```sleigh
 {{#include ../examples/gotchas/syntax.slg:lines}}
@@ -84,7 +84,29 @@ Because a statement ends at the newline, `total = 1 + 2` is complete and the nex
 
 ### Capitalised names are constructors
 
-A name with a leading capital is a constructor or a type, never a variable or function. What happens depends on where you write it.
+A name with a leading capital is a constructor or a type, never a variable or function. What you see depends on where you write it.
+
+As a variable:
+
+```sleigh
+{{#include ../examples/gotchas/broken-capital-case.txt}}
+```
+
+```text
+error in main: unknown constructor 'Limit' in a pattern
+```
+
+The left of `=` is a pattern, and a capitalised name in a pattern is a constructor to match against. No type declares `Limit`. A misspelt constructor in a `case` or a parameter list gives the same message, which is how you will usually meet it.
+
+As a parameter name:
+
+```sleigh
+{{#include ../examples/gotchas/broken-capital-param.txt}}
+```
+
+```text
+error in main: line 2: unknown constructor 'Width' in a pattern
+```
 
 As a function name:
 
@@ -98,33 +120,69 @@ error broken-capital-fn.txt:1:16: expected operator or function name (found Iden
 
 Sleigh reads `fn Double(n) ...` as the start of an operator definition whose left operand is the constructor pattern `Double(n)`, and then finds no operator.
 
-As a parameter name:
-
-```sleigh
-{{#include ../examples/gotchas/broken-capital-param.txt}}
-```
-
-```text
-error in main: line 2: no overload of 'area' matches (2, 3)
-```
-
-`Width` in a parameter list is a pattern that matches only the constructor `Width`, so no call with numbers fits.
-
-In a `case` (**silent**):
-
-```sleigh
-{{#include ../examples/gotchas/broken-capital-case.txt}}
-```
-
-```text
-not at the limit
-```
-
-`Limit = 3` appears to work as a binding, which makes this the nasty one. But `case Limit` does not compare with that value. It matches the constructor `Limit`, which 3 is not. A lower-case name would not compare either: `case limit` binds a new name and matches anything. To compare with a value you already have, use a guard.
-
 ```sleigh
 {{#include ../examples/gotchas/syntax.slg:capital}}
 ```
+
+### Comparisons do not chain
+
+```sleigh
+{{#include ../examples/gotchas/broken-chain.txt}}
+```
+
+```text
+error in main: line 3: cannot order a bool against a int with < (comparisons do not chain: write a < b && b < c)
+```
+
+`1 < x < 3` is `(1 < x) < 3`, a bool against a number. The ordering operators `<`, `>`, `<=` and `>=` refuse two values of different kinds, so this is caught, and so is the classic `"10" < 9` on a number you forgot to convert (`cannot order a str against a int with <`). `==` and `!=` will still compare anything, and `sort`, `min`, `max` and sets will still put mixed kinds in an order.
+
+```sleigh
+{{#include ../examples/gotchas/syntax.slg:chain}}
+```
+
+### A repeated name in a pattern
+
+```sleigh
+{{#include ../examples/gotchas/broken-repeat-name.txt}}
+```
+
+```text
+same
+```
+
+**Silent.** Using a name twice in a pattern does not ask for the two parts to be equal. Each use simply binds the name again, so `(a, a)` matches every pair. For the same reason `case limit`, where `limit` is a variable you already have, does not compare against it: it binds a fresh `limit` and matches anything. Equality in a pattern is a guard.
+
+```sleigh
+{{#include ../examples/gotchas/syntax.slg:repeatname}}
+```
+
+### `_ * _` is two parameters
+
+```sleigh
+{{#include ../examples/gotchas/broken-underscore.txt}}
+```
+
+```text
+error in main: line 1: block takes 2 arguments, got 1
+```
+
+Each `_` stands for the *next* parameter, so `_ * _` is a function of two arguments, not a squaring function. That is what you want for `reduce(_ + _)`. To use one argument twice, write a block with `it`.
+
+```sleigh
+{{#include ../examples/gotchas/syntax.slg:underscore}}
+```
+
+### `memo` is a keyword
+
+```sleigh
+{{#include ../examples/gotchas/broken-memo-name.txt}}
+```
+
+```text
+error broken-memo-name.txt:2:3: unexpected keyword (found Ident("memo"))
+```
+
+The obvious name for a cache is taken by `memo fn`. Call it `cache` or `seen`.
 
 ### Naming a variable after a builtin
 
@@ -136,7 +194,7 @@ not at the limit
 error in main: line 4: 4 is not callable
 ```
 
-Functions and variables share one namespace. After `first = xs[0]`, the name `first` is the number 4 for the rest of the block. The usual victims are `first`, `last`, `sum`, `count`, `len`, `min`, `max`, `path` and `grid`. The message always has this shape: a value, then "is not callable".
+Functions and variables share one namespace. After `first = xs[0]`, the name `first` is the number 4 for the rest of the block. The usual victims are `first`, `last`, `sum`, `count`, `len`, `min`, `max`, `path` and `grid`. The message always has this shape: a value, then "is not callable". (Defining a *function* with a builtin's name is a different matter: see "Your function and the built-in one" below.)
 
 ```sleigh
 {{#include ../examples/gotchas/syntax.slg:shadow}}
@@ -184,7 +242,7 @@ Write `"n=" + str(5)`.
 []
 ```
 
-**Silent.** `combinations` and `permutations` return lists of lists, and a tuple pattern `(a, b)` does not match the list `[1, 2]`. In a comprehension, items that do not match the pattern are skipped, so you get nothing. A `for` statement is stricter and stops with `for pattern did not match [1, 2]`. Use a list pattern, or `pairs`, which does give tuples.
+**Silent.** `combinations` and `permutations` return lists of lists, and a tuple pattern `(a, b)` does not match the list `[1, 2]`. In a comprehension, items that do not match the pattern are skipped, so you get nothing. A `for` statement is stricter and stops with `for pattern did not match [1, 2]`. Use a list pattern, or `pairs`, which does give tuples, or `tuple(xs)` to convert. Block parameters are more forgiving: `{ a, b => ... }` spreads a two-item list as readily as a tuple.
 
 ```sleigh
 {{#include ../examples/gotchas/syntax.slg:tuplepattern}}
@@ -375,10 +433,24 @@ error in main: line 1: 7/2 is not whole: pick floor, ceil or round
 error in main: line 1: cannot materialize an infinite sequence (use nth, take or find)
 ```
 
-`0..` and `iterate(...)` are endless. Only `take`, `nth`, `find` and a `for` loop can consume them lazily. `map`, `filter`, `takeWhile`, `len`, a comprehension and everything else want the whole sequence first. Sleigh catches this and tells you, so it costs a moment, not a hung terminal.
+`0..` and `iterate(...)` are endless. Only `take`, `takeWhile`, `nth`, `find` and a `for` loop can consume them lazily. `map`, `filter`, `len`, a comprehension and everything else want the whole sequence first. Sleigh catches this and tells you, so it costs a moment, not a hung terminal.
 
 ```sleigh
 {{#include ../examples/gotchas/values.slg:infinite}}
+```
+
+### `nth` and `cycle` on a sequence that never repeats
+
+```sleigh
+{{#include ../examples/gotchas/broken-cycle.txt}}
+```
+
+This prints nothing and never returns. Stop it with ctrl-c.
+
+`cycle` looks for the first state that comes round again, and `nth` with a huge index counts on finding one. If the state includes anything that only ever grows (a step counter, a running total, a log) no state ever repeats, and both keep going, remembering every state as they do, until memory runs out. Leave the growing part out of the state, or bound the walk yourself.
+
+```sleigh
+{{#include ../examples/gotchas/values.slg:cycle}}
 ```
 
 ### No case matches
@@ -413,6 +485,62 @@ The searches (`bfs ... to`, `path`, `dijkstra ... to`) return `()` when there is
 {{#include ../examples/gotchas/values.slg:find}}
 ```
 
+### `take` and `drop` on a string give chars
+
+```sleigh
+{{#include ../examples/gotchas/broken-string-take.txt}}
+```
+
+```text
+false
+```
+
+**Silent.** The sequence functions treat a string as a sequence of chars and hand back a list: `take("sleigh", 3)` is `['s', 'l', 'e']`, which is not equal to any string. A slice keeps a string a string. Otherwise `join` the chars back together.
+
+```sleigh
+{{#include ../examples/gotchas/values.slg:stringtake}}
+```
+
+### A block over a map gets (key, value)
+
+```sleigh
+{{#include ../examples/gotchas/broken-map-block.txt}}
+```
+
+```text
+0
+```
+
+**Silent.** Iterating a map yields `(key, value)` pairs, in `count`, `map`, `filter`, `any`, comprehensions and `for` alike. So `it` is a pair such as `("kite", 5)` and never equals 5. Since a grid is a map, this is the usual reason that `count(g) { it == '#' }` gives 0. Name both parts in the block, or go through `values`. Note also that `filter` over a map gives a list of pairs, not a smaller map.
+
+```sleigh
+{{#include ../examples/gotchas/values.slg:mapblock}}
+```
+
+### `dims` and `showGrid` start at (0, 0)
+
+```sleigh
+{{#include ../examples/gotchas/broken-dims.txt}}
+```
+
+```text
+(7, 7)
+
+       
+       
+       
+       
+       
+     ##
+     # 
+```
+
+**Silent.** `dims` is one more than the largest row and column, and `showGrid` draws from `(0, 0)` to there. For a grid made by `grid(text)` that is exactly right. For a sparse map of points that begins elsewhere you get padding, and cells with negative coordinates are not drawn at all. Shift the points first.
+
+```sleigh
+{{#include ../examples/gotchas/values.slg:dims}}
+```
+
 ### `ints` and the minus sign
 
 ```sleigh
@@ -442,31 +570,63 @@ The searches (`bfs ... to`, `path`, `dijkstra ... to`) return `()` when there is
     line 5: got "fizz", expected "fizzbuzz"
 ```
 
-Sleigh tries overloads from most specific to least: literal values, then constructors and string patterns, then tuple and list patterns, then typed parameters such as `n: int`, then plain names. A guard counts as a little extra. Among overloads that are equally specific, the one written first wins. Sleigh cannot tell that one guard is narrower than another, so here both guarded clauses tie and `n % 3 == 0` is tried first. Put the narrower guard first.
+Sleigh tries overloads from most specific to least: literal values, then constructors, then clauses with a guard, then list and tuple shapes, then typed parameters such as `n: int`, then plain names. Among overloads of the same rank, the one written first wins. Sleigh cannot tell that one guard is narrower than another, so here the two guarded clauses tie and `n % 3 == 0` is tried first. Put the narrower guard first.
 
 ```sleigh
 {{#include ../examples/gotchas/functions.slg:overload}}
 ```
 
-The scores are added up across parameters, and a guard on a plain name ties with a typed parameter. When two clauses could both match and it is not obvious which is more specific, order them yourself and write a test.
+When two clauses could both match and it is not obvious which ranks higher, order them yourself and write a test.
 
-### `return` inside a block passed to your own function
+### Recursion with no reachable base case
 
 ```sleigh
-{{#include ../examples/gotchas/broken-return-block.txt}}
+{{#include ../examples/gotchas/broken-deep.txt}}
 ```
 
 ```text
-("carried on with", 5)
+error in main: line 1: recursion went 400000 calls deep in 'total': is a base case missing, or tried after the general case?
 ```
 
-**Silent.** A `return` inside a block given to a builtin (`map`, `filter`, `fold` and friends) leaves the function the block was written in. Given to a function written in Sleigh, yours or the prelude's, it leaves *that* function instead: `each` returned 5 and `firstBig` carried on. Use a plain `for` loop, or carry the result out in a `var`.
+Deep recursion is allowed: a function may call itself a few hundred thousand levels down. At 400,000 nested calls Sleigh assumes it will never end and says so, naming the function. Either there is no base case, as here, or it can never be chosen: a guard that is never true, or a base case written as a plain-name clause after the general one.
 
 ```sleigh
-{{#include ../examples/gotchas/functions.slg:returnblock}}
+{{#include ../examples/gotchas/functions.slg:deep}}
 ```
 
-### Your function replaces the prelude's
+### `fn a + b` redefines addition
+
+```sleigh
+{{#include ../examples/gotchas/broken-plus.txt}}
+```
+
+```text
+joined
+```
+
+**Silent.** An operator definition is an overload like any other, chosen by pattern. With plain names on both sides it matches every pair of values, ints included, and it is tried before the built-in. Operator definitions are meant for your own types: name a constructor on at least one side.
+
+```sleigh
+{{#include ../examples/gotchas/functions.slg:operator}}
+```
+
+### Your function and the built-in one
+
+```sleigh
+{{#include ../examples/gotchas/broken-prelude-overload.txt}}
+```
+
+```text
+✓ test sum([1, 2]) == 3 && sum("ab") == "my sum"
+✗ test pairs([1, 2]) == [(1, 2)]
+    line 5: no overload of 'pairs' matches ([1, 2])
+```
+
+There are two kinds of built-in function and they behave differently when you reuse the name. Most are native. A function of yours with a native one's name *adds* overloads: yours are tried first, and a call that fits none of them falls through to the original. The grid and search functions, and a few others, are written in Sleigh in the prelude, and a definition of yours *replaces* the prelude's completely. Nothing warns you which kind you have hit.
+
+The prelude names are `pairs`, `sumBy`, `grid`, `dims`, `neighbors4`, `neighbors8`, `turnLeft`, `turnRight`, `findAll`, `locate`, `showGrid`, `bfs`, `bfsFrom`, `path`, `floodfill`, `components`, `dfs`, `toposort`, `dijkstra`, `cheapestPath`, `astar`, `bisect` and `crt`, plus the values `north`, `east`, `south`, `west`, `dirs4` and `dirs8`.
+
+Values are subtler:
 
 ```sleigh
 {{#include ../examples/gotchas/broken-prelude.txt}}
@@ -476,11 +636,9 @@ The scores are added up across parameters, and a guard on a plain name ties with
 ([(1, 2), (2, 3)], (0, 1), (-1, 0))
 ```
 
-**Silent.** The grid and search functions are ordinary Sleigh, loaded before your program, and a definition of yours with the same name replaces theirs. No warning is given. That includes names you did not know were taken: `pairs`, `path`, `grid`, `dims`, `locate`, `crt`, `bisect`, `components`.
+**Silent.** Your `north` is what your own code sees from then on, but `dirs4`, and so `neighbors4`, were built from the original before your program loaded. The two now disagree.
 
-Globals are subtler. Your `north` is what your own code sees from then on, but `dirs4` and so `neighbors4` were built from the original before your program loaded, so the two now disagree.
-
-Replacing a function can also break the prelude from inside:
+Replacing a prelude function can also break the prelude from inside:
 
 ```sleigh
 {{#include ../examples/gotchas/broken-prelude-search.txt}}
@@ -494,6 +652,10 @@ error in main: line 108: keys of str
 
 ```sleigh
 {{#include ../examples/gotchas/functions.slg:prelude}}
+```
+
+```sleigh
+{{#include ../examples/gotchas/functions.slg:nativeoverload}}
 ```
 
 ## Running and testing

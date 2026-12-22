@@ -14,27 +14,6 @@ fn name(0) = "none"
 test name(0) == "none" && name(5) == "a number" && name("x") == "many"
 # ANCHOR_END: overload
 
-# ANCHOR: returnblock
-fn each(xs, visit) {
-  for x in xs { visit(x) }
-}
-
-# a block's `return` leaves the builtin and the fn it was written in
-fn firstBig(xs) {
-  xs |> map { if it > 2 { return it } }
-  ()
-}
-test firstBig([1, 5, 9]) == 5
-
-# with a fn of your own in between, use a plain loop, or carry the result out in a var
-fn firstBigVar(xs) {
-  var hit = ()
-  each(xs) { if hit == () && it > 2 { hit = it } }
-  hit
-}
-test firstBigVar([1, 5, 9]) == 5
-# ANCHOR_END: returnblock
-
 # ANCHOR: prelude
 # your own names for your own things; the prelude keeps pairs, north and the rest
 fn neighbours(xs) = zip(xs, drop(xs, 1))
