@@ -20,6 +20,9 @@ fn astarGrid(n) = astar((0, 0)) to((n - 1, n - 1)) by(manhattan(_, (n - 1, n - 1
 # routes through an n by n grid stepping right or down, mod a prime to keep the numbers small
 memo fn routes(r, c) = if r == 0 || c == 0 { 1 } else { (routes(r - 1, c) + routes(r, c - 1)) % 1_000_007 }
 
+# the same recursion with a large collection passed along unchanged in every call
+memo fn routesIn(walls, r, c) = if r == 0 || c == 0 { 1 } else { (routesIn(walls, r - 1, c) + routesIn(walls, r, c - 1)) % 1_000_007 }
+
 # the same table filled in by hand
 fn routesTable(n) {
   var t = [:]
@@ -48,6 +51,7 @@ fn run(mode, n) = match mode {
   case "dijkstra" => dijkstraGrid(n)
   case "astar" => astarGrid(n)
   case "memo" => routes(n, n)
+  case "memo-arg" => routesIn(set(0..<100_000), n, n)
   case "table" => routesTable(n)
   case "rows" => routesRows(n)
 }
@@ -59,5 +63,5 @@ fn main(input) {
 
 test bfsGrid(10) == 18
 test dijkstraGrid(10) == astarGrid(10)
-test routes(2, 2) == 6 && routes(10, 10) == 184756
+test routes(2, 2) == 6 && routes(10, 10) == 184756 && routesIn(#[1, 2], 10, 10) == 184756
 test routesTable(10) == 184756 && routesRows(10) == 184756

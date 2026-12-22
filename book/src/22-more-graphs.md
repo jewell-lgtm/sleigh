@@ -67,8 +67,15 @@ Each line is added in both directions, because trading is mutual. Forgetting the
 direction is the most common mistake in graph puzzles, and it does not fail loudly: searches
 just reach fewer nodes than they should.
 
-For a directed relation, add one direction, but still give the target a key. Otherwise a node
-with nothing leading out of it is missing from the map, and `g[n]` on it is an error:
+That loop is the built-in `graph`, which takes a list of pairs:
+
+```sleigh
+{{#include ../examples/ch22/build.slg:builtin}}
+```
+
+For a directed relation use `digraph`. It adds one direction, but still gives the target a key.
+Without that, a node with nothing leading out of it would be missing from the map, and `g[n]` on
+it would be an error:
 
 ```sleigh
 {{#include ../examples/ch22/build.slg:directed}}
@@ -159,9 +166,18 @@ it passed straight at the root, so the next lookup is short. That is path compre
 what makes long chains harmless. `union` reports whether it actually joined two groups, which
 turns out to be the most useful thing it could return.
 
-Note the `if`/`else` in `find` where you might expect an early `return`. A `return` inside a
-block leaves the function the block was written in, and `unionFind` has long since returned by
-the time `find` is called. Sleigh stops with an error if you try.
+That is all there is to it, and it is built in. `disjoint(nodes)` makes the structure, which must
+be held in a `var`. `unite(d, a, b)` joins two groups in place and returns true if they were
+apart, `group(d, x)` is the representative, `groupSize(d, x)` is how many nodes share it, and
+`groups(d)` lists the groups as sets. A node that `unite` has not seen before is added on the
+spot, so `disjoint([])` is a fine way to start. The built-in also attaches the smaller group
+under the larger, which keeps the chains short from the outset.
+
+```sleigh
+{{#include ../examples/ch22/unionfind.slg:builtin}}
+```
+
+The rest of the chapter uses the built-in.
 
 ## Puzzle: The last ferry
 
@@ -191,14 +207,15 @@ order of arrival matters, so it is union-find.
 {{#include ../examples/ch22/unionfind.slg:parse}}
 ```
 
-Start with every island its own group. Each `union` that returns true merges two groups into one,
+Start with every island its own group. Each `unite` that returns true merges two groups into one,
 so the count drops by one. A route between islands that are already connected changes nothing:
 
 ```sleigh
 {{#include ../examples/ch22/unionfind.slg:counting}}
 ```
 
-The answer is the week in which the count reaches 1:
+The answer is the week in which the count reaches 1. Put another way, it is the week in which
+the group just joined holds every island, which `groupSize` says directly:
 
 ```sleigh
 {{#include ../examples/ch22/unionfind.slg:last}}
@@ -232,12 +249,13 @@ the list:
 {{#include ../examples/ch22/unionfind.slg:compare}}
 ```
 
-On ten routes nobody can tell the difference. On 20,000 nodes and 40,000 links, one pass of
-union-find takes 0.24 seconds here, and a single call of `components` on the finished graph takes
-0.19. So when the graph is complete and you want the groups once, use `components`: it is
-already written and gives you the groups themselves as sets. When the question is asked after
-every link, union-find answers all 40,000 in that quarter of a second, and rebuilding each time
-would take a couple of hours.
+On ten routes nobody can tell the difference. On 20,000 nodes and 40,000 links, one pass with
+`disjoint` and `unite` takes 0.07 seconds here (the hand-written version above takes 0.2), and a
+single call of `components` on the finished graph takes 0.14. So for a complete graph, asked
+once, either will do: `components` when you already have the adjacency map or need it for a
+search anyway, `disjoint` when all you have is the list of links. When the question is asked
+after every link there is no contest. Union-find answers all 40,000 in that fraction of a second,
+and rebuilding each time would take an hour or two.
 
 Union-find cannot remove a link. If links are deleted over time, process the list backwards so
 that deletions become additions.
@@ -470,8 +488,11 @@ back into the first, and so on outward. The seating is determined, and all that 
 check it.
 
 "Outward, alternating" is breadth-first distance: a guest's sitting is whether their distance
-from the first guest is even or odd. `bfs` gives the distances, and `graph` is the function from
-the start of the chapter.
+from the first guest is even or odd. `bfs` gives the distances.
+
+```sleigh
+{{#include ../examples/ch22/bipartite.slg:graph}}
+```
 
 ```sleigh
 {{#include ../examples/ch22/bipartite.slg:colour}}
@@ -559,8 +580,8 @@ smallest result is the answer.
   and distances too long.
 - **A node with no outgoing links missing from the map.** Give every node mentioned a key, even
   if its set is empty.
-- **`return` inside a block that outlives its function.** The `find` and `union` blocks are called
-  after `unionFind` has returned, so they must not use `return`.
+- **Holding a `disjoint` in a plain name.** `unite` changes it in place, so it must be a `var`, and
+  it must be passed by that name.
 - **A trailing block in the head of a `for` or `if`.** `for x in sortBy(xs) { ... } {` does not
   parse, because the first `{` is taken as the body. Bind the sorted list to a name first.
 - **Floyd-Warshall with the loops in the wrong order.** The intermediate node is the outer loop.
@@ -581,7 +602,7 @@ smallest result is the answer.
    stack and holm to skerry. What is the cheapest total for the extra routes needed to connect
    every island?
 2. Still with the ferries in their weekly order: after each week, how many islands are in the
-   largest connected group? Extend the union-find idea with a size per root.
+   largest connected group?
 3. A map says who owes money to whom:
    `["ash": ["birch"], "birch": ["cedar", "elm"], "cedar": ["ash"], "elm": ["fir"], "fir": [], "gorse": ["fir"]]`.
    Debts can be passed along a chain. For how many ordered pairs of different people does a chain

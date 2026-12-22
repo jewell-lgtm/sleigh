@@ -608,7 +608,7 @@ joined
 
 There are two kinds of built-in function and they behave differently when you reuse the name. Most are native. A function of yours with a native one's name *adds* overloads: yours are tried first, and a call that fits none of them falls through to the original. The grid and search functions, and a few others, are written in Sleigh in the prelude, and in your code a definition of yours *replaces* the prelude's completely. Nothing warns you which kind you have hit.
 
-The prelude names are `pairs`, `sumBy`, `grid`, `dims`, `neighbors4`, `neighbors8`, `turnLeft`, `turnRight`, `findAll`, `locate`, `showGrid`, `bfs`, `bfsFrom`, `path`, `floodfill`, `components`, `dfs`, `toposort`, `dijkstra`, `cheapestPath`, `astar`, `bisect` and `crt`, plus the values `north`, `east`, `south`, `west`, `dirs4` and `dirs8`.
+The prelude names are `pairs`, `sumBy`, `dot`, `grid`, `dims`, `neighbors4`, `neighbors8`, `turnLeft`, `turnRight`, `findAll`, `locate`, `showGrid`, `bfs`, `bfsFrom`, `path`, `floodfill`, `components`, `dfs`, `toposort`, `dijkstra`, `cheapestPath`, `astar`, `bisect` and `crt`, plus the values `north`, `east`, `south`, `west`, `dirs4` and `dirs8`.
 
 The same goes for the values:
 

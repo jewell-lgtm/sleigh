@@ -87,6 +87,7 @@ test routesFrom(g, goal) == 4
 
 # ANCHOR: big
 wide = grid(join(repeat(join(repeat("1", 40)), 40), "\n"))
+test routes(wide, (39, 39), (0, 0)) == 27217014869199032015600
 test routesFrom(wide, (39, 39)) == 27217014869199032015600
 test routesTo(wide)[(39, 39)] == 27217014869199032015600
 # ANCHOR_END: big

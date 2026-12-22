@@ -52,14 +52,25 @@ test parse(example)[0] == ("skerry", "holm", 7)
 test len(islands(parse(example))) == 7
 # ANCHOR_END: parse
 
+# ANCHOR: builtin
+test "the same thing, built in" {
+  var d = disjoint(["a", "b", "c", "d"])
+  first = unite(d, "a", "b")
+  again = unite(d, "b", "a")
+  unite(d, "c", "d")
+  (first, again, group(d, "a") == group(d, "b"), groupSize(d, "c"), groups(d))
+    == (true, false, true, 2, [#["a", "b"], #["c", "d"]])
+}
+# ANCHOR_END: builtin
+
 # ANCHOR: counting
 fn groupsAfterEach(routes) {
-  (find, union) = unionFind(islands(routes))
-  var groups = len(islands(routes))
+  var d = disjoint(islands(routes))
+  var count = len(islands(routes))
   var out = []
   for (a, b, cost) in routes {
-    if union(a, b) { groups -= 1 }
-    out += [groups]
+    if unite(d, a, b) { count -= 1 }
+    out += [count]
   }
   out
 }
@@ -70,11 +81,11 @@ test groupsAfterEach(parse(example)) == [6, 5, 4, 4, 3, 3, 2, 2, 1, 1]
 # ANCHOR: last
 fn main(input) {
   routes = parse(input)
-  (find, union) = unionFind(islands(routes))
-  var groups = len(islands(routes))
+  everyone = len(islands(routes))
+  var d = disjoint([])
   for (week, (a, b, cost)) in enumerate(routes) {
-    if union(a, b) { groups -= 1 }
-    if groups == 1 { return week + 1 }
+    unite(d, a, b)
+    if groupSize(d, a) == everyone { return week + 1 }
   }
   ()
 }
@@ -84,11 +95,11 @@ test main(example) == 9
 
 # ANCHOR: kruskal
 fn spanning(routes) {
-  (find, union) = unionFind(islands(routes))
+  var d = disjoint([])
   var kept = []
   cheapestFirst = sortBy(routes) { it[2] }
   for (a, b, cost) in cheapestFirst {
-    if union(a, b) { kept += [(a, b, cost)] }
+    if unite(d, a, b) { kept += [(a, b, cost)] }
   }
   kept
 }
@@ -99,11 +110,7 @@ test spanning(parse(example)) |> map { it[2] } |> sum == 30
 
 # ANCHOR: compare
 fn groupsSlow(routes, upTo) {
-  var links = [n: #[] for n in islands(routes)]
-  for (a, b, cost) in take(routes, upTo) {
-    links[a] += #[b]
-    links[b] += #[a]
-  }
+  links = [n: #[] for n in islands(routes)] + graph(take(routes, upTo) |> map { a, b, cost => (a, b) })
   len(components(keys(links)) { links[it] })
 }
 

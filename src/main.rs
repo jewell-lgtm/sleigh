@@ -97,7 +97,6 @@ fn watch_loop(o: &Opts) -> bool {
 }
 
 fn run(o: &Opts) -> bool {
-    let t0 = Instant::now();
     let src = match std::fs::read_to_string(&o.file) {
         Ok(s) => s,
         Err(e) => {
@@ -171,6 +170,8 @@ fn run(o: &Opts) -> bool {
             }
         }
     };
+    // time main alone: loading the file and running its tests are not part of the answer's cost
+    let t0 = Instant::now();
     match it.call_named("main", args, &it.globals) {
         Ok(v) => {
             println!("\n{}", v);

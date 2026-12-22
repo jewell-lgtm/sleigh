@@ -1,39 +1,19 @@
 # Chapter 22: answers to the exercises
 
-fn unionFind(nodes) {
-  var parent = [n: n for n in nodes]
-  find = { x =>
-    if parent[x] == x { x } else {
-      root = find(parent[x])
-      parent[x] = root
-      root
-    }
-  }
-  union = { a, b =>
-    ra = find(a)
-    rb = find(b)
-    if ra != rb { parent[ra] = rb }
-    ra != rb
-  }
-  (find, union)
-}
-
 routes = [
   ("skerry", "holm", 7), ("ness", "voe", 3), ("holm", "ness", 9), ("skerry", "ness", 4),
   ("stack", "geo", 2), ("voe", "holm", 6), ("wick", "stack", 5), ("geo", "wick", 8),
   ("voe", "stack", 10), ("skerry", "wick", 12),
 ]
 
-fn islands(routes) = unique(flatMap(routes) { a, b, cost => [a, b] })
-
 # ANCHOR: ex1
 fn extraCost(routes, built) {
-  (find, union) = unionFind(islands(routes))
-  for (a, b) in built { union(a, b) }
+  var d = disjoint([])
+  for (a, b) in built { unite(d, a, b) }
   var total = 0
   cheapestFirst = sortBy(routes) { it[2] }
   for (a, b, cost) in cheapestFirst {
-    if union(a, b) { total += cost }
+    if unite(d, a, b) { total += cost }
   }
   total
 }
@@ -44,18 +24,12 @@ test extraCost(routes, [("voe", "stack"), ("holm", "skerry")]) == 14
 
 # ANCHOR: ex2
 fn largestAfterEach(routes) {
-  (find, union) = unionFind(islands(routes))
-  var size = [n: 1 for n in islands(routes)]
+  var d = disjoint([])
   var largest = 1
   var out = []
   for (a, b, cost) in routes {
-    ra = find(a)
-    rb = find(b)
-    if union(a, b) {
-      merged = size[ra] + size[rb]
-      size[find(a)] = merged
-      largest = max(largest, merged)
-    }
+    unite(d, a, b)
+    largest = max(largest, groupSize(d, a))
     out += [largest]
   }
   out

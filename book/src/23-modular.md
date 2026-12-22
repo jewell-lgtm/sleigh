@@ -26,7 +26,7 @@ Two numbers are *congruent* modulo `m` when they differ by a multiple of `m`: on
 {{#include ../examples/ch23/clock.slg:reduce}}
 ```
 
-`polyMod` never holds a number larger than `m * m`, while `poly(a)` runs to twenty-six digits. Sleigh's integers do not overflow, so reducing is never needed for correctness. It is needed for speed, and sometimes to finish at all.
+`polyMod` never holds a number larger than `m * m`, while `poly(a)` runs to twenty-five digits. Sleigh's integers do not overflow, so reducing is never needed for correctness. It is needed for speed, and sometimes to finish at all.
 
 Note the last three tests. The base of a power may be reduced. The exponent may not: an exponent counts how many times you multiply, and it is not a number on this clock. Use `pow(b, e) mod(m)`, which handles an exponent of any size.
 
@@ -70,7 +70,7 @@ Here is that idea at work.
 {{#include ../examples/ch23/remainder.slg:grow}}
 ```
 
-Squaring doubles the number of digits. After 24 hours the count has 6,311 digits, after 44 hours the exact run takes a second, after 50 hours 14 seconds, and by 56 hours it does not finish in two minutes. A hundred thousand hours is not on the table.
+Squaring doubles the number of digits. After 24 hours the count has 6,311 digits, after 44 hours the exact run takes 0.7 seconds, after 50 hours 14 seconds, and by 56 hours it does not finish in two minutes. A hundred thousand hours is not on the table.
 
 But the count is only ever *tested for divisibility*, and only built with `+` and `*`. So keep it modulo the lcm of the sieves:
 
@@ -196,7 +196,7 @@ The last two lines of `together` matter. `crt` returns the smallest non-negative
 {{#include ../examples/ch23/bells.slg:tests}}
 ```
 
-The whole of part 2 runs in well under a millisecond. The last test compares the two versions on 240 small peals, which is how the late-start rule above was found to be necessary.
+The whole of part 2 runs in about a millisecond. The last test compares the two versions on 216 small peals, and the one before it checks a bell that starts late.
 
 ## When the puzzle hides the period
 
@@ -242,7 +242,7 @@ Now combine. Up to the moment the last bird enters its loop there are few second
 
 The first test is the trap in miniature: the first two birds sing together at second 7, while both are still in their tails. A solution that goes straight to `crt` reports 382, which is a real coincidence but not the first.
 
-For the five birds the loops are 38, 29, 49, 25 and 73 seconds, and the answer is second 2,845,746. The simulation takes 21 seconds to find it. The summary version takes 0.16. With loops in the thousands the simulation would be out of reach and the other would hardly change.
+For the five birds the loops are 38, 29, 49, 25 and 73 seconds, and the answer is second 2,845,746. The simulation takes 21 seconds to find it. The summary version takes 6 milliseconds. With loops in the thousands the simulation would be out of reach and the other would hardly change.
 
 The number of choices is the product of the birds' loop positions, six here. If every bird sang at fifty points of its loop this would blow up, and you would need to merge birds two at a time, keeping sets of residues.
 
@@ -331,7 +331,7 @@ It needs the inverse of `a`, which exists because every `stretch` is coprime to 
 
 Look at the three tests on eleven hooks. Coat 3 ends on hook 4, and hook 3 holds coat 8. Those are different questions with different answers, and mixing them up is the most common wrong submission for this kind of puzzle. Decide which one you are asked, and test both on the small ring.
 
-On timing: moving all the coats costs 8 ms per instruction on 10,007 hooks and cannot be started on 10¹⁴. Following one coat evening by evening manages about 800,000 evenings a second, so 10¹⁵ evenings would take 38 years. The composed and squared map takes under a millisecond.
+On timing: moving all the coats costs 8 ms per instruction on 10,007 hooks and cannot be started on 10¹⁴. Following one coat evening by evening manages about 800,000 evenings a second, so 10¹⁵ evenings would take 38 years. The composed and squared map takes about a millisecond.
 
 If a rule is not affine (say, "swap each pair of neighbours"), this method does not apply as it stands. Track the one position through each rule anyway, and look for a period in where it goes.
 
@@ -359,7 +359,7 @@ One season turns the pair `(r(n), r(n - 1))` into `(3 * r(n) + 2 * r(n - 1), r(n
 {{#include ../examples/ch23/recurrence.slg:tests}}
 ```
 
-The loop does a million seasons in 0.8 seconds, so 10¹⁸ would take 25,000 years. The matrix version takes a few milliseconds. For a recurrence reaching back `k` terms the matrix is `k` × `k` and each multiplication costs `k³`, which stays cheap up to `k` of fifty or so.
+The loop does a million seasons in 0.8 seconds, so 10¹⁸ would take 25,000 years. The matrix version takes about a millisecond. For a recurrence reaching back `k` terms the matrix is `k` × `k` and each multiplication costs `k³`, which stays cheap up to `k` of fifty or so.
 
 The tell is "after N steps" with a huge N and an update rule that only adds and scales earlier values. Counts of paths of length N in a small graph are the same thing, with the adjacency matrix.
 
@@ -379,7 +379,7 @@ Only one inverse is computed. The rest follow by walking down, since `1 / (i - 1
 {{#include ../examples/ch23/counting.slg:tests}}
 ```
 
-Is this needed in Sleigh, where the exact binomial cannot overflow? For one binomial, hardly: the exact `200,000 choose 100,000`, a number of 60,000 digits, takes 1.4 seconds, and the table for it 0.23. But a dynamic programme that needs a binomial in every cell would pay that 1.4 seconds a thousand times over, against a microsecond per lookup. And if the count comes from a long recurrence instead of a formula, exact values grow until every addition is slow. Reduce as you go.
+Is this needed in Sleigh, where the exact binomial cannot overflow? For one binomial, hardly: the exact `200,000 choose 100,000`, a number of 60,000 digits, takes 1.4 seconds, and the table for it 0.22. But a dynamic programme that needs a binomial in every cell would pay that 1.4 seconds a thousand times over, against a microsecond per lookup. And if the count comes from a long recurrence instead of a formula, exact values grow until every addition is slow. Reduce as you go.
 
 This only works while `n` is below the prime, so that no factorial in the table is a multiple of it.
 
@@ -393,7 +393,7 @@ The direct way multiplies until the target appears:
 {{#include ../examples/ch23/dlog.slg:slow}}
 ```
 
-That is a million multiplications in 0.7 seconds, fine for a modulus up to 10⁷ or so. Baby-step giant-step takes the square root of that work, by a meet in the middle (see Combinatorics and brute force). Write `n` as `i * s - j` with `s` near the square root of `m`. Then `base ** (i * s)` must equal `target * base ** j`. Tabulate the right side for every `j`, then try each `i` on the left.
+That is a million multiplications in 0.6 seconds, fine for a modulus up to 10⁷ or so. Baby-step giant-step takes the square root of that work, by a meet in the middle (see Combinatorics and brute force). Write `n` as `i * s - j` with `s` near the square root of `m`. Then `base ** (i * s)` must equal `target * base ** j`. Tabulate the right side for every `j`, then try each `i` on the left.
 
 ```sleigh
 {{#include ../examples/ch23/dlog.slg:bsgs}}
@@ -405,9 +405,9 @@ That is a million multiplications in 0.7 seconds, fine for a modulus up to 10⁷
 
 | Modulus near | Table entries | Time |
 |---|---|---|
-| 10⁹ | 32,000 | 0.16 s |
-| 10¹⁰ | 100,000 | 0.29 s |
-| 10¹² | 1,000,000 | 2.4 s |
+| 10⁹ | 32,000 | 0.05 s |
+| 10¹⁰ | 100,000 | 0.17 s |
+| 10¹² | 1,000,000 | 2.3 s |
 | 10¹⁴ | 10,000,000 | too much memory to be comfortable |
 
 So the method tops out around 10¹² to 10¹³ in Sleigh. Beyond that no general fast method exists, which is the fact a good deal of cryptography stands on. A puzzle with a larger modulus has some other structure for you to find. This version also requires `base` and `m` to share no factor.
