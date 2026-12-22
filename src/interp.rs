@@ -26,7 +26,12 @@ pub struct Interp {
     pub tests: Vec<(Option<String>, Expr, usize)>,
     /// value carried by a `return` on its way up to the enclosing fn
     ret: RefCell<Option<Value>>,
+    /// how many fn calls are in progress, to stop runaway recursion with an error instead of a crash
+    depth: std::cell::Cell<usize>,
 }
+
+/// Each nested call costs several kilobytes of the interpreter's own stack; this stays inside it.
+const MAX_DEPTH: usize = 400_000;
 
 // Control flow rides the error channel as sentinels no real message can equal.
 const BREAK: &str = "\0break";
@@ -65,6 +70,7 @@ impl Interp {
             globals: Env::root(),
             tests: Vec::new(),
             ret: RefCell::new(None),
+            depth: std::cell::Cell::new(0),
         }
     }
 
@@ -105,7 +111,7 @@ impl Interp {
         }
         // most specific overload first (stable: source order breaks ties)
         for d in self.fns.values_mut() {
-            d.clauses.sort_by_key(|c| std::cmp::Reverse(c.params.iter().map(spec).sum::<u32>() + c.guard.is_some() as u32));
+            d.clauses.sort_by_key(|c| std::cmp::Reverse(c.params.iter().map(spec).sum::<u32>() + if c.guard.is_some() { 3 } else { 0 }));
         }
         let g = self.globals.clone();
         for s in stmts {
@@ -574,7 +580,17 @@ impl Interp {
                     continue;
                 }
             }
-            let r = match self.eval(&c.body, &scope) {
+            if self.depth.get() >= MAX_DEPTH {
+                return Err(format!(
+                    "recursion went {} calls deep in '{}': is a base case missing, or tried after the general case?",
+                    MAX_DEPTH,
+                    name.replace(':', " ")
+                ));
+            }
+            self.depth.set(self.depth.get() + 1);
+            let result = self.eval(&c.body, &scope);
+            self.depth.set(self.depth.get() - 1);
+            let r = match result {
                 Err(e) if e == RETURN => self.ret.borrow_mut().take().unwrap_or(Value::Unit),
                 Err(e) if e == BREAK || e == CONTINUE => return Err("break/continue outside a loop".into()),
                 r => r?,
@@ -602,7 +618,7 @@ impl Interp {
                     // a single tuple argument may be spread over several params
                     let args = if ps.len() > 1 && args.len() == 1 {
                         match &args[0] {
-                            Value::Tuple(t) if t.len() == ps.len() => t.to_vec(),
+                            Value::Tuple(t) | Value::List(t) if t.len() == ps.len() => t.to_vec(),
                             _ => args,
                         }
                     } else {
@@ -621,7 +637,13 @@ impl Interp {
                         scope.set(&k, v);
                     }
                 }
-                self.eval(&c.lambda.body, &scope)
+                if self.depth.get() >= MAX_DEPTH {
+                    return Err(format!("recursion went {} calls deep in a block", MAX_DEPTH));
+                }
+                self.depth.set(self.depth.get() + 1);
+                let r = self.eval(&c.lambda.body, &scope);
+                self.depth.set(self.depth.get() - 1);
+                r
             }
             Value::Func(n) => self.call_global(n, args),
             Value::Map(m) if args.len() == 1 => {
