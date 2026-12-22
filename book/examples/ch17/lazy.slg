@@ -61,6 +61,13 @@ fn firstRow(left, sofar) {
 test firstRow(set(guests), []) == ["Ada", "Ed", "Bo", "Di", "Cy", "Flo"]
 test firstRow(#["Ada", "Bo", "Cy"], []) == ()
 
+# or let eachOrder do the walking: `return` in the block leaves firstByVisit itself
+fn firstByVisit() {
+  eachOrder(guests, []) { if peaceful(it) { return it } }
+  ()
+}
+test firstByVisit() == ["Ada", "Ed", "Bo", "Di", "Cy", "Flo"]
+
 # with the builtins: correct, but builds all 720 rows before looking at one
 test find(permutations(guests), peaceful) == ["Ada", "Ed", "Bo", "Di", "Cy", "Flo"]
 # ANCHOR_END: first

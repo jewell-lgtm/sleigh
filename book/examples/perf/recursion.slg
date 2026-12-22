@@ -1,0 +1,24 @@
+# Benchmark: walking a list by recursion.
+# Run as:  echo "rest 4000" | sleigh recursion.slg -
+
+# ANCHOR: rest
+# peel the head off: every call copies the rest of the list
+fn totalRest([]) = 0
+fn totalRest([x, ...rest]) = x + totalRest(rest)
+
+# pass an index instead: the list is never copied
+fn totalFrom(xs, i) = if i == len(xs) { 0 } else { xs[i] + totalFrom(xs, i + 1) }
+# ANCHOR_END: rest
+
+fn run(mode, n) = match mode {
+  case "rest" => totalRest(list(1..n))
+  case "index" => totalFrom(list(1..n), 0)
+  case "fold" => fold(list(1..n)) from(0) { acc, x => acc + x }
+}
+
+fn main(input) {
+  [mode, n] = words(input)
+  run(mode, int(n))
+}
+
+test [run(m, 100) for m in ["rest", "index", "fold"]] == repeat(5050, 3)

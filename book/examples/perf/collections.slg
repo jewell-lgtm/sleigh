@@ -111,29 +111,6 @@ fn listShift(n) {
   total
 }
 
-# ANCHOR: drain
-# the same drain, but asking len(xs) each time round
-fn listPopLen(n) {
-  var xs = list(0..<n)
-  var total = 0
-  while len(xs) > 0 {
-    total += pop(xs)
-  }
-  total
-}
-
-# and asking a cheaper question
-fn listPopEmpty(n) {
-  var xs = list(0..<n)
-  var total = 0
-  while xs != [] {
-    total += pop(xs)
-  }
-  total
-}
-
-# ANCHOR_END: drain
-
 fn listIndex(n) {
   xs = list(0..<n)
   var total = 0
@@ -158,8 +135,6 @@ fn run(mode, n) = match mode {
   case "list-push" => listPush(n)
   case "list-pop" => listPop(n)
   case "list-shift" => listShift(n)
-  case "list-pop-len" => listPopLen(n)
-  case "list-pop-empty" => listPopEmpty(n)
   case "list-index" => listIndex(n)
   case "counts" => len(counts([key(i) % 1000 for i in 0..<n]))
   case "sort" => sort([key(i) for i in 0..<n])[0]
@@ -175,5 +150,4 @@ test run("set-insert", 100) == 100 && run("set-both", 100) == 100 && run("set-dr
 test run("heap-push", 100) == 100 && run("heap-drain", 100) == sum([key(i) for i in 0..<100])
 test [run(m, 100) for m in ["list-append", "list-push"]] == [100, 100]
 test [run(m, 100) for m in ["list-pop", "list-shift", "list-index"]] == [4950, 4950, 4950]
-test [run(m, 100) for m in ["list-pop-len", "list-pop-empty"]] == [4950, 4950]
 test run("counts", 2000) == 1000 && run("sort", 100) == 0

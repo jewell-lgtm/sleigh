@@ -47,7 +47,7 @@ The real input tells you which row you are on. Eight places to visit means 40,32
 {{#include ../examples/ch17/choosing.slg:builtins}}
 ```
 
-`combinations(xs, k)` gives every k-item choice as a list, in the order the items appear. `pairs(xs)` is the k = 2 case as tuples, which destructure nicely: `for (a, b) in pairs(xs)`. The lists from `combinations` need a list pattern instead, `for [a, b] in combinations(xs, 2)`. `permutations(xs)` gives every ordering. All three accept any sequence, including a string or a range, and all three build the complete list before returning.
+`combinations(xs, k)` gives every k-item choice as a list, in the order the items appear. `pairs(xs)` is the k = 2 case as tuples, which destructure nicely: `for (a, b) in pairs(xs)`. The lists from `combinations` need a list pattern instead, `for [a, b] in combinations(xs, 2)`, though a block's parameters spread a list as they do a tuple: `combinations(xs, 2) |> map { a, b => a + b }`. `permutations(xs)` gives every ordering. All three accept any sequence, including a string or a range, and all three build the complete list before returning.
 
 Choosing one item from each of several collections, the cartesian product, has no builtin because a comprehension already does it:
 
@@ -174,7 +174,9 @@ To find one arrangement and stop, have the recursion return what it found, with 
 {{#include ../examples/ch17/lazy.slg:first}}
 ```
 
-The pattern `found = ...` then `if found != () { return found }` is worth learning by heart. It is tempting to pass a block that says `return` to something like `eachOrder`, expecting to leave the outer function. That works with builtins such as `map`, but when the block is called from a function of your own, `return` only leaves that function. Returning the result through each level always works.
+The pattern `found = ...` then `if found != () { return found }` carries the answer back up through every level, and it prunes: a row that has already gone wrong is never extended.
+
+When no pruning is needed there is a shorter way, shown in the middle of that listing. A `return` inside a block leaves the function the block was written in, whoever is calling the block, so the block given to `eachOrder` can stop the whole walk at the first row that passes.
 
 This is the same backtracking as in Depth-first search and backtracking, seen from the counting side.
 
@@ -344,7 +346,6 @@ So the tools some languages reach for when brute force is too big (random restar
 - **Not counting first.** `permutations` of twelve items is 479 million lists. It will exhaust memory long before it returns, and gives no warning.
 - **`combinations` and `permutations` give lists, `pairs` gives tuples.** `for (a, b) in combinations(xs, 2)` stops with `for pattern did not match [1, 2]`, and in a comprehension the same mismatch silently produces nothing. Write the pattern as `[a, b]`, or use `pairs`.
 - **`&` without brackets** in bitmask tests.
-- **`return` inside a block passed to your own function** leaves that function, not the one you wrote the block in.
 - **Believing a formula you have not checked** against a brute force on a small case.
 - **Sets of unsorted lists** when order is meant not to matter.
 - **Pruning on something expensive.** A prune that costs as much as the subtree it removes saves nothing.

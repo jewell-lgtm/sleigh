@@ -18,8 +18,6 @@ for m in sq-loop sq-fold sq-comp sq-map sum-range sq-formula; do bench loops $m 
 for m in key-only map-insert map-both map-tuples set-insert set-both set-drain heap-push heap-drain \
          list-append list-push list-pop list-index counts sort; do bench collections $m 200000; done
 for n in 20000 40000 80000; do bench collections list-shift $n; done
-for n in 20000 40000; do bench collections list-pop-len $n; done
-for n in 20000 40000; do bench collections list-pop-empty $n; done
 for n in 50 100 200; do bench search bfs $n; done
 for n in 50 100 200; do bench search dijkstra $n; done
 for n in 50 100 200; do bench search astar $n; done
@@ -35,3 +33,8 @@ for m in tuple list map str; do
   bench states $m-build 100000
   bench states $m 100000
 done
+for m in rest index fold; do
+  bench recursion $m 4000
+  bench recursion $m 8000
+done
+bench recursion index 100000
