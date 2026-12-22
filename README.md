@@ -155,12 +155,104 @@ xs |> fold(_) from(0) { acc, x => acc + x }
 **Numbers and sequences**
 
 - Integers never overflow.
+- `/` is exact: `1 / 3 + 1 / 6 == 1 / 2`. Whole results are plain ints. `//` is floor division, `num den floor ceil round` take a fraction apart.
 - `iterate(start) { step(it) }` is a lazy infinite sequence. `|> nth(1e9)` detects when the state repeats and skips ahead.
+- Tuples are vectors: `(1, 2) + (3, 4)`, `p - q`, `d * 3`, `-d`, `manhattan(p, q)`.
+
+**State and loops**
+
+```
+fn collatz(n) {
+  var x = n                  # var: a binding that can be reassigned
+  var steps = 0
+  while x != 1 {
+    x = if x % 2 == 0 { x // 2 } else { 3 * x + 1 }
+    steps += 1
+  }
+  steps
+}
+
+var seen = #[]
+for line in lines(input) {
+  if line in seen { break }
+  seen += #[line]            # in place: nothing else holds this set
+}
+m["key"] = 1                 # indexed assignment, nested too: g[r][c] += 1
+```
+
+- `x = e` reassigns the nearest enclosing `var x`. With no such var it binds a new name in the current block.
+- Inside a fn, plain `x = e` never writes a global var. `x += e` and `x[k] = e` do.
+- `for` takes any pattern and any sequence, endless ones included: `for i in 0.. { ... break }`.
+- `return` leaves the enclosing `fn`, also from inside a block handed to `map` and friends.
+- Collections stay values: `ys = xs` is a copy as far as anyone can tell, so nothing aliases.
+- A set is ordered, `first(s)` is its smallest item, and `s += #[x]` / `s -= #[x]` are cheap: a set of `(cost, item)` is a priority queue.
+
+**Grids**
+
+A grid is a plain map from `(row, col)` to a char, so everything that works on maps works on grids.
+
+```
+g = grid(input)                              # [(0, 0): '#', (0, 1): '.', ...]
+start = locate(g, 'S')                       # findAll(g, '#') for every match
+neighbors4(p) within(g)                      # also neighbors8; drop `within` for all of them
+(p + north * 3, turnRight(north) == east)    # north east south west, dirs4, dirs8
+showGrid(g)                                  # back to text
+```
+
+**Search**
+
+Written in Sleigh, in `src/prelude.slg`. Each takes a start and a block that lists a node's neighbours. A node can be any value. A goal is a node or a predicate. Nothing found gives `()`.
+
+```
+bfs(start) { open(it) }                      # map node -> steps
+bfs(start) to(goal) { open(it) }             # steps
+path(start) to(goal) { open(it) }            # nodes along a shortest path
+floodfill(start) { open(it) }                # set of reachable nodes
+components(nodes) { links[it] }              # list of sets
+dfs(start) { links[it] }                     # depth-first order
+toposort(nodes) { needs[it] }                # dependencies first
+
+dijkstra(start) { [(next, cost), ...] }      # map node -> cost
+dijkstra(start) to(goal) { ... }             # cost
+cheapestPath(start) to(goal) { ... }         # (cost, nodes)
+astar(start) to(goal) by(estimate) { ... }   # cost
+bisect(lo, hi) { ok(it) }                    # smallest n where ok turns true
+```
+
+**Standard library**
+
+| Area | Functions |
+|---|---|
+| Text | `lines words paragraphs chars ints split trim join replace..with upper lower startsWith endsWith indexOf` |
+| Chars | `isDigit isAlpha isUpper isLower ord chr` |
+| Convert | `str int int(s) base(b) base list set` |
+| Sequences | `map filter fold(_) from(z) reduce sum product count any all min max minBy maxBy sort sortBy reverse unique` |
+| Slicing | `first last take drop takeWhile dropWhile slice nth windows chunks zip enumerate flatten transpose repeat range` |
+| Choosing | `combinations(xs, k) permutations pairs` |
+| Maps | `keys values get(m, k) or(d) counts groupBy`, `m + m2`, `m - #[keys]` |
+| Sets | `+ - &`, `in`, `first` / `last` |
+| Numbers | `abs sign gcd lcm pow pow(b, e) mod(m) sqrt digits num den floor ceil round`, bit ops `& \| ^ << >>` |
+| Vectors, grids | `manhattan grid dims locate findAll neighbors4 neighbors8 turnLeft turnRight showGrid` |
+| Search | `bfs bfsFrom path floodfill components dfs toposort dijkstra cheapestPath astar bisect` |
+| Harness | `print trace stdin read env arg example` |
+
+A function you define replaces a prelude function of the same name.
 
 **Syntax notes**
 
 - Comments start with `#`. `//` is floor division.
 - `|>` binds tighter than comparisons, so `xs |> sum == 6` works. A `|>` at the start of a line continues the previous expression.
+- `&` and `|` bind looser than comparisons: write `(a & b) == 0`.
+- Statements end at the line end. There is no `;`.
+
+## The book
+
+`book/` holds *Sleigh for Puzzles*: the language, then one chapter per technique (parsing, grids, search, recursion, dynamic programming, number theory, linear algebra and more), each built around an invented puzzle. Every listing is a tested `.slg` file.
+
+```
+cargo install mdbook
+mdbook build book        # then open book/book/index.html, no network needed
+```
 
 ## Status
 
@@ -171,16 +263,15 @@ Built:
 - Operator overloading, labeled functions, partial application and trailing blocks
 - String patterns with typed captures
 - Collections and comprehensions
-- Big integers and cycle skipping
+- Big integers, exact fractions and cycle skipping
+- Mutable state: `var`, loops, early return
+- A prelude written in Sleigh: grids and search
 - The test runner and watch mode
 
 Planned:
 
-- [ ] Fractions (`/` currently errors unless the division is exact)
-- [ ] `vec2`/`vec3` and `<x, y>` literals
-- [ ] Grids, including `g"""` literals
-- [ ] Counters
-- [ ] Search built-ins: `bfs`, `dijkstra`, `astar`, `floodfill`
+- [ ] `g"""` grid literals
+- [ ] Counters as their own type
 - [ ] Type inference that reports problems as warnings
 - [ ] A bytecode VM
 - [ ] Incremental recompilation and a long-running daemon
@@ -195,12 +286,16 @@ src/
   parser.rs    recursive descent + precedence climbing, string-pattern compiler
   ast.rs       syntax tree
   interp.rs    evaluator, overload dispatch, pattern matching, operators
-  builtins.rs  standard library
+  builtins.rs  standard library, native part
+  prelude.slg  standard library, Sleigh part: grids and search
   value.rs     runtime values (ordered, hashable, immutable)
   main.rs      CLI, test runner, watch mode
 examples/
   day05.slg    AoC 2026 day 5
-  features.slg a tour of what runs today
+  *.slg        one tested tour per feature area
+scripts/
+  check.sh     build, then run every example's tests
+book/          Sleigh for Puzzles (mdBook)
 ```
 
 ## License
