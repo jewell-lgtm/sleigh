@@ -1,0 +1,54 @@
+# the wider standard library
+
+# maps with a default
+test get(["a": 1], "b") or(0) == 0
+test get([10, 20], 5) or(-1) == -1
+test get("abc", 1) or('?') == 'b'
+test counts("hello") == ['e': 1, 'h': 1, 'l': 2, 'o': 1]
+test groupBy(1..6) { it % 3 } == [0: [3, 6], 1: [1, 4], 2: [2, 5]]
+
+# slicing a sequence up
+test windows([1, 2, 3, 4], 2) == [[1, 2], [2, 3], [3, 4]]
+test chunks([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]
+test windows("abcd", 3) == ["abc", "bcd"]
+test slice("hello", 1, 3) == "el"
+test slice([1, 2, 3], 1, 99) == [2, 3]
+test transpose(["abc", "def"]) == [['a', 'd'], ['b', 'e'], ['c', 'f']]
+test takeWhile([1, 2, 5, 1]) { it < 3 } == [1, 2]
+test dropWhile([1, 2, 5, 1]) { it < 3 } == [5, 1]
+test unique([3, 1, 3, 2, 1]) == [3, 1, 2]
+test repeat(0, 3) == [0, 0, 0]
+test indexOf([5, 6, 7], 7) == 2 && indexOf("hello", "ll") == 2 && indexOf("hello", 'z') == -1
+
+# choosing
+test combinations([1, 2, 3], 2) == [[1, 2], [1, 3], [2, 3]]
+test len(permutations(1..4)) == 24
+test minBy(["ccc", "a", "bb"], len) == "a"
+test maxBy([(1, 'a'), (3, 'b'), (2, 'c')]) { it[0] } == (3, 'b')
+
+# numbers
+test pow(2, 100) == 1267650600228229401496703205376
+test pow(2 / 3, 2) == 4 / 9
+test pow(3, 1e18) mod(1_000_000_007) == 246336683
+test sqrt(99) == 9 && sqrt(100) == 10
+test sign(-5) == -1 && sign(0) == 0 && sign(7 / 2) == 1
+test digits(9041) == [9, 0, 4, 1]
+test int("ff") base(16) == 255 && int("1011") base(2) == 11
+# & and | bind looser than comparisons (as in C), so bracket them
+test (6 & 3) == 2 && (6 | 3) == 7 && 6 ^ 3 == 5
+test (1 << 10) == 1024 && (1024 >> 3) == 128
+
+# text
+test startsWith("sleigh", "sl") && endsWith("sleigh", "gh")
+test upper("abc") == "ABC" && lower('Q') == 'q'
+test isDigit('7') && isAlpha('x') && isUpper('X') && !isLower('X')
+test ord('a') == 97 && chr(98) == 'b'
+test join(['a', 'b', 'c']) == "abc" && join([1, 2], "-") == "1-2"
+
+# tuples are vectors
+test (1, 2) + (3, 4) == (4, 6)
+test (1, 2) - (3, 4) == (-2, -2)
+test (1, 2) * 3 == (3, 6) && 3 * (1, 2) == (3, 6)
+test -(1, -2) == (-1, 2)
+test manhattan((3, -4)) == 7 && manhattan((1, 1), (4, 5)) == 7
+test sum([(1, 2), (3, 4), (5, 6)]) == (9, 12)

@@ -12,6 +12,10 @@ const NAMES: &[&str] = &[
     "reverse", "first", "last", "take", "drop", "find", "nth", "iterate", "list", "set", "keys", "values",
     "replace:with", "base", "abs", "gcd", "lcm", "print", "trace", "zip", "enumerate", "flatten", "range", "stdin", "read", "env", "arg", "example",
     "num", "den", "floor", "ceil", "round",
+    "get:or", "counts", "windows", "chunks", "transpose", "combinations", "permutations", "minBy", "maxBy",
+    "groupBy", "sign", "pow", "pow:mod", "sqrt", "digits", "startsWith", "endsWith", "indexOf", "unique",
+    "takeWhile", "dropWhile", "slice", "repeat", "upper", "lower", "isDigit", "isAlpha", "isUpper", "isLower",
+    "ord", "chr", "int:base", "manhattan",
 ];
 
 pub fn exists(name: &str) -> bool {
@@ -74,8 +78,8 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
         }
         "trim" => Value::str(want_str(&a[0])?.trim()),
         "join" => {
-            arity(name, a, 2)?;
-            let sep = want_str(&a[1])?;
+            // join(xs) glues with nothing between
+            let sep = if a.len() == 1 { Rc::from("") } else { want_str(&a[1])? };
             let parts: Vec<String> = it.iter(&a[0])?.iter().map(|v| v.to_string()).collect();
             Value::str(&parts.join(&sep))
         }
@@ -364,9 +368,232 @@ pub fn call(it: &Interp, name: &str, args: Vec<Value>) -> R<Value> {
             arity(name, a, 2)?;
             harness_arg(&want_str(&a[0])?).unwrap_or_else(|| a[1].clone())
         }
+        "get:or" => {
+            arity(name, a, 3)?;
+            match (&a[0], &a[1]) {
+                (Value::Map(m), k) => m.get(k).cloned().unwrap_or_else(|| a[2].clone()),
+                (Value::Str(s), Value::Int(n)) => {
+                    n.to_usize().and_then(|n| s.chars().nth(n)).map(Value::Char).unwrap_or_else(|| a[2].clone())
+                }
+                (Value::List(xs) | Value::Tuple(xs), Value::Int(n)) => {
+                    n.to_usize().and_then(|n| xs.get(n)).cloned().unwrap_or_else(|| a[2].clone())
+                }
+                (v, k) => return Err(format!("cannot get {:?} from {}", k, v.type_name())),
+            }
+        }
+        "counts" => {
+            arity(name, a, 1)?;
+            let mut m: BTreeMap<Value, i64> = BTreeMap::new();
+            for v in it.iter(&a[0])? {
+                *m.entry(v).or_default() += 1;
+            }
+            Value::Map(Rc::new(m.into_iter().map(|(k, n)| (k, int(n))).collect()))
+        }
+        "groupBy" => {
+            arity(name, a, 2)?;
+            let mut m: BTreeMap<Value, Vec<Value>> = BTreeMap::new();
+            for v in it.iter(&a[0])? {
+                m.entry(it.apply(&a[1], vec![v.clone()])?).or_default().push(v);
+            }
+            Value::Map(Rc::new(m.into_iter().map(|(k, vs)| (k, Value::list(vs))).collect()))
+        }
+        "windows" | "chunks" => {
+            arity(name, a, 2)?;
+            let n = big_to_usize(&want_int(&a[1])?)?;
+            if n == 0 {
+                return Err(format!("{} of size 0", name));
+            }
+            let xs = it.iter(&a[0])?;
+            let parts: Vec<&[Value]> = if name == "windows" { xs.windows(n).collect() } else { xs.chunks(n).collect() };
+            Value::list(parts.into_iter().map(|p| like(&a[0], p.to_vec())).collect())
+        }
+        "transpose" => {
+            arity(name, a, 1)?;
+            let rows: Vec<Vec<Value>> = it.iter(&a[0])?.iter().map(|r| it.iter(r)).collect::<R<_>>()?;
+            let w = rows.iter().map(|r| r.len()).min().unwrap_or(0);
+            Value::list((0..w).map(|c| Value::list(rows.iter().map(|r| r[c].clone()).collect())).collect())
+        }
+        "combinations" => {
+            arity(name, a, 2)?;
+            let xs = it.iter(&a[0])?;
+            let k = big_to_usize(&want_int(&a[1])?)?;
+            let mut out = Vec::new();
+            fn go(xs: &[Value], k: usize, from: usize, cur: &mut Vec<Value>, out: &mut Vec<Value>) {
+                if cur.len() == k {
+                    out.push(Value::list(cur.clone()));
+                    return;
+                }
+                for i in from..xs.len() {
+                    cur.push(xs[i].clone());
+                    go(xs, k, i + 1, cur, out);
+                    cur.pop();
+                }
+            }
+            go(&xs, k, 0, &mut Vec::new(), &mut out);
+            Value::list(out)
+        }
+        "permutations" => {
+            arity(name, a, 1)?;
+            let xs = it.iter(&a[0])?;
+            let mut out = Vec::new();
+            fn go(xs: &[Value], used: &mut Vec<bool>, cur: &mut Vec<Value>, out: &mut Vec<Value>) {
+                if cur.len() == xs.len() {
+                    out.push(Value::list(cur.clone()));
+                    return;
+                }
+                for i in 0..xs.len() {
+                    if !used[i] {
+                        used[i] = true;
+                        cur.push(xs[i].clone());
+                        go(xs, used, cur, out);
+                        cur.pop();
+                        used[i] = false;
+                    }
+                }
+            }
+            go(&xs, &mut vec![false; xs.len()], &mut Vec::new(), &mut out);
+            Value::list(out)
+        }
+        "minBy" | "maxBy" => {
+            arity(name, a, 2)?;
+            let mut best: Option<(Value, Value)> = None;
+            for v in it.iter(&a[0])? {
+                let k = it.apply(&a[1], vec![v.clone()])?;
+                // the first of equals wins, either way
+                if best.as_ref().is_none_or(|(bk, _)| if name == "minBy" { k < *bk } else { k > *bk }) {
+                    best = Some((k, v));
+                }
+            }
+            best.ok_or_else(|| format!("{} of an empty collection", name))?.1
+        }
+        "unique" => {
+            arity(name, a, 1)?;
+            let mut seen = std::collections::BTreeSet::new();
+            Value::list(it.iter(&a[0])?.into_iter().filter(|v| seen.insert(v.clone())).collect())
+        }
+        "takeWhile" | "dropWhile" => {
+            arity(name, a, 2)?;
+            let xs = it.iter(&a[0])?;
+            let mut n = 0;
+            while n < xs.len() && it.truthy(&it.apply(&a[1], vec![xs[n].clone()])?)? {
+                n += 1;
+            }
+            Value::list(if name == "takeWhile" { xs[..n].to_vec() } else { xs[n..].to_vec() })
+        }
+        "slice" => {
+            arity(name, a, 3)?;
+            let xs = it.iter(&a[0])?;
+            let lo = big_to_usize(&want_int(&a[1])?)?.min(xs.len());
+            let hi = big_to_usize(&want_int(&a[2])?)?.clamp(lo, xs.len());
+            like(&a[0], xs[lo..hi].to_vec())
+        }
+        "repeat" => {
+            arity(name, a, 2)?;
+            Value::list(vec![a[0].clone(); big_to_usize(&want_int(&a[1])?)?])
+        }
+        "sign" => {
+            arity(name, a, 1)?;
+            let (n, _) = a[0].as_ratio().ok_or_else(|| format!("sign of {}", a[0].type_name()))?;
+            int(if n.is_zero() { 0 } else if n.is_negative() { -1 } else { 1 })
+        }
+        "pow" => {
+            arity(name, a, 2)?;
+            let e = want_int(&a[1])?.to_u32().ok_or("pow: exponent must be a small non-negative int")?;
+            let (n, d) = a[0].as_ratio().ok_or_else(|| format!("pow of {}", a[0].type_name()))?;
+            Value::ratio(n.pow(e), d.pow(e))
+        }
+        "pow:mod" => {
+            arity(name, a, 3)?;
+            let (b, e, m) = (want_int(&a[0])?, want_int(&a[1])?, want_int(&a[2])?);
+            if e.is_negative() || !m.is_positive() {
+                return Err("pow mod: exponent must be >= 0 and modulus > 0".into());
+            }
+            Value::Int(b.mod_floor(&m).modpow(&e, &m))
+        }
+        "sqrt" => {
+            arity(name, a, 1)?;
+            let n = want_int(&a[0])?;
+            if n.is_negative() {
+                return Err("sqrt of a negative number".into());
+            }
+            Value::Int(n.sqrt())
+        }
+        "digits" => {
+            arity(name, a, 1)?;
+            Value::list(a[0].to_string().chars().filter_map(|c| c.to_digit(10)).map(|d| int(d as i64)).collect())
+        }
+        "startsWith" | "endsWith" => {
+            arity(name, a, 2)?;
+            let (s, p) = (want_str(&a[0])?, want_str(&a[1])?);
+            Value::Bool(if name == "startsWith" { s.starts_with(&*p) } else { s.ends_with(&*p) })
+        }
+        // position of an item in a list, or of a char/substring in a string; -1 when absent
+        "indexOf" => {
+            arity(name, a, 2)?;
+            let pos = match &a[0] {
+                Value::Str(s) => s.find(&*want_str(&a[1])?).map(|b| s[..b].chars().count()),
+                v => it.iter(v)?.iter().position(|x| *x == a[1]),
+            };
+            int(pos.map_or(-1, |p| p as i64))
+        }
+        "upper" | "lower" => {
+            arity(name, a, 1)?;
+            let s = want_str(&a[0])?;
+            let out = if name == "upper" { s.to_uppercase() } else { s.to_lowercase() };
+            match &a[0] {
+                Value::Char(_) => Value::Char(out.chars().next().unwrap_or(' ')),
+                _ => Value::str(&out),
+            }
+        }
+        "isDigit" | "isAlpha" | "isUpper" | "isLower" => {
+            arity(name, a, 1)?;
+            let s = want_str(&a[0])?;
+            let test: fn(char) -> bool = match name {
+                "isDigit" => |c| c.is_ascii_digit(),
+                "isAlpha" => char::is_alphabetic,
+                "isUpper" => char::is_uppercase,
+                _ => char::is_lowercase,
+            };
+            Value::Bool(!s.is_empty() && s.chars().all(test))
+        }
+        "ord" => match a.as_slice() {
+            [Value::Char(c)] => int(*c as i64),
+            _ => return Err("ord takes one char".into()),
+        },
+        "chr" => {
+            arity(name, a, 1)?;
+            Value::Char(want_int(&a[0])?.to_u32().and_then(char::from_u32).ok_or("chr: not a character code")?)
+        }
+        "int:base" => {
+            arity(name, a, 2)?;
+            let s = want_str(&a[0])?;
+            let b = want_int(&a[1])?.to_u32().filter(|b| (2..=36).contains(b)).ok_or("base must be 2..36")?;
+            Value::Int(BigInt::parse_bytes(s.trim().as_bytes(), b).ok_or_else(|| format!("cannot parse {:?} in base {}", s, b))?)
+        }
+        // manhattan(v): distance from the origin; manhattan(a, b): between two points
+        "manhattan" => {
+            let v = match a.as_slice() {
+                [v] => v.clone(),
+                [p, q] => it.binop("-", p.clone(), q.clone())?,
+                _ => return Err("manhattan takes 1 or 2 arguments".into()),
+            };
+            let mut total = int(0);
+            for x in it.iter(&v)? {
+                total = it.binop("+", total, call(it, "abs", vec![x])?)?;
+            }
+            total
+        }
         "range" => Value::Range(want_int(&a[0])?, Some(want_int(&a[1])?)),
         _ => return Err(format!("unknown function '{}'", name.replace(':', " "))),
     })
+}
+
+/// Pieces of a string are strings; pieces of anything else are lists.
+fn like(whole: &Value, part: Vec<Value>) -> Value {
+    match whole {
+        Value::Str(_) => Value::str(&part.iter().map(|v| v.to_string()).collect::<String>()),
+        _ => Value::list(part),
+    }
 }
 
 /// All of stdin, read once and cached: tests and main can both ask for it.

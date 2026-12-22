@@ -363,6 +363,7 @@ impl Interp {
                 match (op.as_str(), v) {
                     ("-", Value::Int(i)) => Value::Int(-i),
                     ("-", Value::Frac(n, d)) => Value::Frac(-n, d),
+                    ("-", Value::Tuple(xs)) => self.binop("*", Value::Tuple(xs), int(-1))?,
                     ("!", Value::Bool(b)) => Value::Bool(!b),
                     (op, v) => return Err(with_line(*line, format!("no unary {} for {}", op, v.type_name()))),
                 }
@@ -707,8 +708,19 @@ impl Interp {
                 }
                 Map(a)
             }
-            ("+", Tuple(a), Tuple(b)) if a.len() == b.len() => {
-                Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop("+", x.clone(), y.clone())).collect::<R<_>>()?))
+            // tuples are vectors: + and - go element by element, * scales
+            (op @ ("+" | "-"), Tuple(a), Tuple(b)) if a.len() == b.len() => {
+                Tuple(Rc::new(a.iter().zip(b.iter()).map(|(x, y)| self.binop(op, x.clone(), y.clone())).collect::<R<_>>()?))
+            }
+            ("*", Tuple(a), k @ (Int(_) | Frac(..))) | ("*", k @ (Int(_) | Frac(..)), Tuple(a)) => {
+                Tuple(Rc::new(a.iter().map(|x| self.binop("*", x.clone(), k.clone())).collect::<R<_>>()?))
+            }
+            ("&", Int(a), Int(b)) => Int(a & b),
+            ("|", Int(a), Int(b)) => Int(a | b),
+            ("^", Int(a), Int(b)) => Int(a ^ b),
+            (op @ ("<<" | ">>"), Int(a), Int(b)) => {
+                let n = big_to_usize(&b)?;
+                Int(if op == "<<" { a << n } else { a >> n })
             }
             (op, a, b) => {
                 let ov = if self.fns.contains_key(&key) { " (no overload matched)" } else { "" };
