@@ -1,0 +1,61 @@
+# sum types: a value is exactly one of the listed cases
+
+# ANCHOR: type
+type Parcel = Letter
+            | Box(int, int, int)
+            | Tube(int, int)
+# ANCHOR_END: type
+
+# ANCHOR: values
+test Box(2, 3, 4) == Box(2, 3, 4)
+test Box(2, 3, 4) != Tube(2, 3)
+test str(Tube(1, 30)) == "Tube(1, 30)"
+test Letter in #[Letter, Tube(1, 30)]
+test [5, 9] |> map(Tube(_, 30)) == [Tube(5, 30), Tube(9, 30)]
+test sort([Tube(1, 2), Letter, Box(1, 1, 1)]) == [Box(1, 1, 1), Letter, Tube(1, 2)]
+# ANCHOR_END: values
+
+# ANCHOR: volume
+fn volume(Letter) = 0
+fn volume(Box(w, h, d)) = w * h * d
+fn volume(Tube(r, len)) = 3 * r * r * len
+
+test volume(Box(2, 3, 4)) == 24
+test [Letter, Box(1, 1, 1), Tube(1, 10)] |> map(volume) |> sum == 31
+# ANCHOR_END: volume
+
+# ANCHOR: typed
+fn describe(p: Parcel) = "parcel of volume " + str(volume(p))
+fn describe(n: int) = "the number " + str(n)
+fn describe(s: str) = "the text " + s
+fn describe(xs: list) = str(len(xs)) + " things"
+fn describe(other) = "something else"
+
+test describe(Letter) == "parcel of volume 0"
+test describe(7) == "the number 7"
+test describe([Letter, 7]) == "2 things"
+test describe((1, 2)) == "something else"
+# ANCHOR_END: typed
+
+# ANCHOR: typedcase
+fn sortOut(v) = match v {
+  case p: Parcel        => "parcel"
+  case n: int if n < 0  => "debt"
+  case n: num           => "number"
+  case true             => "yes"
+  case false            => "no"
+  case xs: list         => "list"
+  case _                => "other"
+}
+
+test [Letter, -2, 1 / 2, true, false, [1], "s"] |> map(sortOut) == ["parcel", "debt", "number", "yes", "no", "list", "other"]
+# ANCHOR_END: typedcase
+
+# ANCHOR: tree
+type Crate = Toy(int) | Pack(Crate, Crate)
+
+fn weight(Toy(w)) = w
+fn weight(Pack(a, b)) = 1 + weight(a) + weight(b)
+
+test weight(Pack(Toy(4), Pack(Toy(2), Toy(3)))) == 11
+# ANCHOR_END: tree

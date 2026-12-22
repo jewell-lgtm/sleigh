@@ -1,0 +1,22 @@
+# ANCHOR: ranges
+test list(1..5) == [1, 2, 3, 4, 5]         # .. includes the end
+test list(1..<5) == [1, 2, 3, 4]           # ..< stops short of it
+test list(0..<len("abc")) == [0, 1, 2]     # so ..< is the one for indexes
+test list(5..1) == []                      # a backwards range is empty
+test range(5, 0, -2) == [5, 3, 1]          # range(lo, hi, step) for any other stride
+# ANCHOR_END: ranges
+
+# ANCHOR: use
+test sum(1..100) == 5050
+test 7 in 1..10 && 10 !in 1..<10
+test 1e30 in 1..1e40                       # a comparison: nothing is walked
+test [n * n for n in 1..4] == [1, 4, 9, 16]
+test len(1..<1e12) == 999_999_999_999      # instant: the range is never built
+# ANCHOR_END: use
+
+# ANCHOR: endless
+test take(0.., 3) == [0, 1, 2]             # 0.. has no end
+test 1e30 in 0..
+test find(1..) { it * it > 200 } == 15     # the first that passes
+test takeWhile(1..) { it * it < 30 } == [1, 2, 3, 4, 5]
+# ANCHOR_END: endless

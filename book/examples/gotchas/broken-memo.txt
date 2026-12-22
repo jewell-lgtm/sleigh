@@ -1,0 +1,9 @@
+var bonus = 0
+memo fn score(n) = n * 10 + bonus
+
+fn main() {
+  before = score(1)
+  bonus += 5
+  after = score(1)
+  (before, after)
+}

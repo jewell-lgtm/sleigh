@@ -1,0 +1,52 @@
+# Prefix sums: pay once, then any range sum is one subtraction.
+
+# ANCHOR: one
+snow = [3, 0, 4, 1, 5, 9, 2, 6]
+pre = scan(snow) from(0) { acc, x => acc + x }
+
+# the sum of snow[i] up to and including snow[j]
+fn rangeSum(i, j) = pre[j + 1] - pre[i]
+
+test pre == [0, 3, 3, 7, 8, 13, 22, 24, 30]
+test rangeSum(0, 7) == sum(snow)
+test rangeSum(2, 4) == 4 + 1 + 5
+test rangeSum(5, 5) == 9
+# ANCHOR_END: one
+
+# ANCHOR: window
+# the best run of k days in a row
+fn bestRun(k) = max([rangeSum(i, i + k - 1) for i in 0..len(snow) - k])
+test bestRun(3) == 17
+test bestRun(3) == max(windows(snow, 3) |> map(sum))
+# ANCHOR_END: window
+
+# ANCHOR: two
+field = [
+  [1, 2, 0, 3],
+  [0, 4, 1, 1],
+  [2, 0, 5, 0]
+]
+
+# pre2[(r, c)] is the sum of every cell above and to the left of (r, c), not including row r
+# or column c, so it has one more row and column than the field
+fn prefix2(rows) {
+  var p = [:]
+  for r in 0..len(rows) {
+    for c in 0..len(rows[0]) {
+      p[(r, c)] = if r == 0 || c == 0 { 0 } else {
+        rows[r - 1][c - 1] + p[(r - 1, c)] + p[(r, c - 1)] - p[(r - 1, c - 1)]
+      }
+    }
+  }
+  p
+}
+pre2 = prefix2(field)
+
+# rows r1..r2 and columns c1..c2, ends included
+fn rectSum(r1, c1, r2, c2) =
+  pre2[(r2 + 1, c2 + 1)] - pre2[(r1, c2 + 1)] - pre2[(r2 + 1, c1)] + pre2[(r1, c1)]
+
+test rectSum(0, 0, 2, 3) == 19
+test rectSum(1, 1, 2, 2) == 4 + 1 + 0 + 5
+test rectSum(0, 3, 0, 3) == 3
+# ANCHOR_END: two

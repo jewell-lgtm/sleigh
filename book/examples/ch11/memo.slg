@@ -1,0 +1,80 @@
+# memo fn: remember the answer for each set of arguments
+
+# ANCHOR: slow
+var slowCalls = 0
+fn slow(n) {
+  slowCalls += 1
+  if n < 2 { n } else { slow(n - 1) + slow(n - 2) }
+}
+
+test slow(20) == 6765
+test slowCalls == 21891
+# ANCHOR_END: slow
+
+# ANCHOR: fast
+var fastCalls = 0
+memo fn fast(n) {
+  fastCalls += 1
+  if n < 2 { n } else { fast(n - 1) + fast(n - 2) }
+}
+
+test fast(20) == 6765
+test fastCalls == 21
+test fast(200) == 280571172992510140037611932413038677189525
+# ANCHOR_END: fast
+
+# ANCHOR: tiles
+# ways to pave a path of length n with slabs of the given lengths, order mattering
+memo fn pave(0, slabs) = 1
+memo fn pave(n, slabs) = sum([pave(n - s, slabs) for s in slabs if s <= n])
+
+test pave(4, [1, 2]) == 5
+test pave(5, [2, 3]) == 2
+test pave(100, [1, 2, 5]) == 91197869007632925819218
+# ANCHOR_END: tiles
+
+# ANCHOR: listed
+fn paved(0, slabs) = [[]]
+fn paved(n, slabs) = [[s] + more for s in slabs if s <= n for more in paved(n - s, slabs)]
+
+test paved(4, [1, 2]) == [[1, 1, 1, 1], [1, 1, 2], [1, 2, 1], [2, 1, 1], [2, 2]]
+test len(paved(12, [1, 2, 5])) == pave(12, [1, 2, 5])
+# ANCHOR_END: listed
+
+# ANCHOR: decode
+# letters were written as numbers, a=1 .. z=26, with no gaps between them.
+# how many messages could the digits stand for?
+memo fn readings("") = 1
+memo fn readings(s) {
+  one = if s[0] != '0' { readings(s[1..]) } else { 0 }
+  two = if len(s) >= 2 && int(s[0..<2]) in 10..26 { readings(s[2..]) } else { 0 }
+  one + two
+}
+
+test readings("12") == 2            # ab, l
+test readings("226") == 3           # bbf, bz, vf
+test readings("1203") == 1          # a, t, c
+test readings("06") == 0
+test readings("11111111111111111111111111111111111111111111111111") == 20365011074
+# ANCHOR_END: decode
+
+# ANCHOR: split
+# ways to cut a row of n squares of chocolate into exactly k pieces
+memo fn cuts(0, 0) = 1
+memo fn cuts(n, 0) = 0
+memo fn cuts(n, k) = sum([cuts(n - piece, k - 1) for piece in 1..n])
+
+test cuts(4, 2) == 3                # 1+3, 2+2, 3+1
+test cuts(30, 10) == 10015005
+# ANCHOR_END: split
+
+# ANCHOR: subset
+# how many ways to pick some of the weights so that they add up to the target?
+memo fn picks(0, _) = 1
+memo fn picks(target, []) = 0
+memo fn picks(target, [w, ...rest]) =
+  picks(target, rest) + if w <= target { picks(target - w, rest) } else { 0 }
+
+test picks(10, [2, 3, 5, 7, 8]) == 3      # 2+3+5, 3+7, 2+8
+test picks(50, list(1..20)) == 1969
+# ANCHOR_END: subset

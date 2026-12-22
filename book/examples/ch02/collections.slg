@@ -1,0 +1,64 @@
+# ANCHOR: tuples
+p = (3, 4)
+(row, col) = p                             # take it apart by pattern
+test row == 3 && col == 4
+test p[0] == 3
+test (1, "one", 'i')[1] == "one"           # the parts need not be alike
+test (1, 2) + (10, 20) == (11, 22)         # pairs of numbers add like vectors
+# ANCHOR_END: tuples
+
+# ANCHOR: lists
+xs = [5, 3, 8]
+test xs[0] == 5 && xs[-1] == 8             # negative indexes count from the end
+test len(xs) == 3
+test xs + [1] == [5, 3, 8, 1]              # + joins lists
+test [[1, 2], [3, 4]][1][0] == 3
+test [] + xs == xs                         # [] is the empty list
+# ANCHOR_END: lists
+
+# ANCHOR: slices
+ys = [10, 20, 30, 40, 50]
+test ys[1..3] == [20, 30, 40]              # a range as the index takes a slice
+test ys[1..<3] == [20, 30]
+test ys[3..] == [40, 50]                   # open-ended: to the end
+test ys[3..99] == [40, 50]                 # clipped to what is there
+test "sleigh"[0..<3] == "sle" && "sleigh"[-1] == 'h'
+test put(ys, 0, 99) == [99, 20, 30, 40, 50] && ys[0] == 10   # a changed copy
+# ANCHOR_END: slices
+
+# ANCHOR: sets
+s = #[3, 1, 3, 2]
+test s == #[1, 2, 3]                       # duplicates vanish, order does not matter
+test len(s) == 3
+test list(s) == [1, 2, 3]                  # a set is kept sorted
+test first(s) == 1 && last(s) == 3
+test set("hello") == #['e', 'h', 'l', 'o']
+test len(#[]) == 0                         # #[] is the empty set
+# ANCHOR_END: sets
+
+# ANCHOR: maps
+stock = ["sled": 4, "bell": 12]
+test stock["bell"] == 12
+test len(stock) == 2
+test keys(stock) == ["bell", "sled"]       # a map is kept sorted by key
+test values(stock) == [12, 4]
+test list(stock) == [("bell", 12), ("sled", 4)]
+test [(0, 0): '#', (0, 1): '.'][(0, 1)] == '.'   # any value can be a key
+test len([:]) == 0                         # [:] is the empty map
+# ANCHOR_END: maps
+
+# ANCHOR: missing
+test get(stock, "drum") or(0) == 0         # a default for a missing key
+test get(stock, "sled") or(0) == 4
+test get(xs, 7) or(-1) == -1               # works for lists and strings too
+test get("abc", 1) or('?') == 'b'
+test get(xs, -1) or(0) == 8                # negative indexes count from the end here too
+# ANCHOR_END: missing
+
+# ANCHOR: in
+test 8 in xs && 9 !in xs
+test 2 in s
+test "sled" in stock && 4 !in stock        # for a map, in asks about keys
+test 4 in values(stock)
+test 3 in (3, 4)
+# ANCHOR_END: in

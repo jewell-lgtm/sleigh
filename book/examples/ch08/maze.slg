@@ -1,0 +1,83 @@
+# Puzzle: the lever in the cellar
+
+# ANCHOR: input
+example = "###########
+#S..#....E#
+#.#.#G#####
+#.#...#...#
+#.###.#.#.#
+#L..#...#.#
+###########"
+# ANCHOR_END: input
+
+g = grid(example)
+
+# ANCHOR: open
+fn open(g, p) = [q for q in neighbors4(p) within(g) if g[q] != '#']
+
+test open(g, (1, 1)) == [(1, 2), (2, 1)]
+# ANCHOR_END: open
+
+# ANCHOR: part1
+fn part1(text) {
+  g = grid(text)
+  bfs(locate(g, 'S')) to(locate(g, 'E')) { open(g, it) }
+}
+
+test part1(example) == 12
+# ANCHOR_END: part1
+
+# ANCHOR: route
+fn route(text) {
+  g = grid(text)
+  path(locate(g, 'S')) to(locate(g, 'E')) { open(g, it) }
+}
+
+fn drawn(text) = showGrid(grid(text) + [p: 'o' for p in route(text)])
+
+test len(route(example)) == 13                    # 12 steps, 13 cells
+test first(route(example)) == (1, 1) && last(route(example)) == (1, 9)
+test drawn(example) == "###########
+#ooo#ooooo#
+#.#o#o#####
+#.#ooo#...#
+#.###.#.#.#
+#L..#...#.#
+###########"
+# ANCHOR_END: route
+
+# ANCHOR: part2
+# a state is (position, lever pulled?)
+fn moves(g, (p, pulled)) {
+  ahead = [q for q in open(g, p) if pulled || g[q] != 'G']
+  [(q, pulled || g[q] == 'L') for q in ahead]
+}
+
+fn part2(text) {
+  g = grid(text)
+  exit = locate(g, 'E')
+  bfs((locate(g, 'S'), false)) to { p, pulled => p == exit } { moves(g, it) }
+}
+
+test moves(g, ((4, 1), false)) == [((3, 1), false), ((5, 1), true)]
+test ((2, 5), false) !in moves(g, ((3, 5), false))      # the gate is shut
+test ((2, 5), true) in moves(g, ((3, 5), true))
+test part2(example) == 20
+# ANCHOR_END: part2
+
+# ANCHOR: nolever
+# with the lever walled off, the exit cannot be reached at all
+test part2(replace(example, "L") with("#")) == ()
+# ANCHOR_END: nolever
+
+# ANCHOR: reverse
+# one search outward from the exit answers "how far to the exit?" for every cell at once
+fromExit = bfs(locate(g, 'E')) { open(g, it) }
+
+test fromExit[locate(g, 'S')] == 12
+test fromExit[locate(g, 'L')] == 16
+test fromExit[(5, 9)] == 16
+test max(values(fromExit)) == 18
+# ANCHOR_END: reverse
+
+fn main(input) = (part1(input), part2(input))

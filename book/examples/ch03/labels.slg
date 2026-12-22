@@ -1,0 +1,31 @@
+# ANCHOR: define
+fn wrap(n) mod(m) = ((n % m) + m) % m
+fn clamp(n) between(lo, hi) = max(lo, min(hi, n))
+
+test wrap(-3) mod(5) == 2
+test clamp(15) between(0, 10) == 10
+test clamp(-4) between(0, 10) == 0
+# ANCHOR_END: define
+
+# ANCHOR: library
+test get(["a": 1], "b") or(0) == 0
+test fold([1, 2, 3]) from(10) { acc, x => acc + x } == 16
+test replace("ho ho", "ho") with("hum") == "hum hum"
+test pow(3, 200) mod(1000) == 1
+test int("ff") base(16) == 255
+# ANCHOR_END: library
+
+# ANCHOR: distinct
+# pow and pow..mod are two separate functions that happen to share a first word
+fn step(n) = n + 1
+fn step(n) by(k) = n + k
+
+test step(5) == 6
+test step(5) by(10) == 15
+# ANCHOR_END: distinct
+
+# ANCHOR: pipe
+# in a pipeline the left side fills the first argument, labels and all
+test -3 |> wrap() mod(5) == 2
+test [-3, 4, 12] |> map(wrap(_) mod(5)) == [2, 4, 2]
+# ANCHOR_END: pipe

@@ -1,0 +1,41 @@
+# The skating rota
+
+example = "ada bo cy
+bo dee
+ada cy dee eli
+fay"
+
+# ANCHOR: parse
+# one list of names per session
+fn sessions(input) = input |> lines |> map(words)
+
+test sessions(example)[1] == ["bo", "dee"]
+# ANCHOR_END: parse
+
+# ANCHOR: part1
+# everyone who signed up for more than one session
+fn regulars(input) {
+  tally = sessions(input) |> flatten |> counts
+  #[name for (name, n) in tally if n > 1]
+}
+
+test regulars(example) == #["ada", "bo", "cy", "dee"]
+# ANCHOR_END: part1
+
+# ANCHOR: part2
+# the skaters shared by the two sessions that overlap most
+fn clash(input) {
+  groups = [set(s) for s in sessions(input)]
+  n = len(groups)
+  shared = [groups[i] & groups[j] for i in 0..<n for j in (i + 1)..<n]
+  maxBy(shared, len) |> join(",")
+}
+
+test clash(example) == "ada,cy"
+# ANCHOR_END: part2
+
+# ANCHOR: main
+fn main(input) = (len(regulars(input)), clash(input))
+
+test main(example) == (4, "ada,cy")
+# ANCHOR_END: main

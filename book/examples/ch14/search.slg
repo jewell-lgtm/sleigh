@@ -1,0 +1,40 @@
+# "the smallest n such that": bisect, and a hash that cannot be bisected
+
+# ANCHOR: bisect
+fn triangle(n) = n * (n + 1) // 2
+
+# logs are stacked in rows of 1, 2, 3, ...: how many rows hold at least `logs` logs?
+fn rows(logs) = bisect(0, logs) { triangle(it) >= logs }
+
+test rows(10) == 4 && rows(11) == 5
+test rows(pow(10, 30)) == 1414213562373095
+# ANCHOR_END: bisect
+
+# ANCHOR: bound
+# no upper bound to hand: double until the condition holds, then bisect
+fn smallest(ok) {
+  var hi = 1
+  while !ok(hi) { hi = hi * 2 }
+  bisect(hi // 2, hi, ok)
+}
+
+# the first power of 3 with more than a thousand digits
+test smallest { len(digits(pow(3, it))) > 1000 } == 2096
+# ANCHOR_END: bound
+
+# ANCHOR: isqrt
+# an integer square root by bisection: the largest r with r * r <= n
+fn isqrt(n) = bisect(0, n + 1) { it * it > n } - 1
+
+test isqrt(99) == 9 && isqrt(100) == 10
+test isqrt(pow(10, 40) + 1) == sqrt(pow(10, 40) + 1)
+# ANCHOR_END: isqrt
+
+# ANCHOR: mine
+# nothing monotone about a hash: all you can do is try every n in turn
+fn mine(key, prefix) = find(1..) { startsWith(md5(key + str(it)), prefix) }
+
+test md5("abc") == "900150983cd24fb0d6963f7d28e17f72"
+test mine("sleigh", "000") == 5177
+test startsWith(md5("sleigh5177"), "000")
+# ANCHOR_END: mine

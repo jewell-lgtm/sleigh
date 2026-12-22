@@ -1,0 +1,23 @@
+# ANCHOR: chars
+test "sleigh"[0] == 's'                    # indexing a string gives a char
+test 's' != "s"                            # a char is not a one-letter string
+test chars("elf") == ['e', 'l', 'f']
+test [c for c in "elf"] == ['e', 'l', 'f'] # a string is a sequence of chars
+test 'l' in "elf" && "lf" in "elf"         # in finds chars and substrings
+# ANCHOR_END: chars
+
+# ANCHOR: strings
+test "snow" + "ball" == "snowball"
+test "snow" + 'y' == "snowy"
+test "ho" * 3 == "hohoho"
+test len("sleigh") == 6
+test "n=" + str(42) == "n=42"              # no interpolation: build strings with +
+test int("42") + 1 == 43 && int('7') == 7
+test "a\tb" != "a\\tb"                     # \n \t \" are the only escapes
+# ANCHOR_END: strings
+
+# ANCHOR: charcodes
+test ord('a') == 97 && chr(98) == 'b'
+test ord('e') - ord('a') == 4              # a letter's position in the alphabet
+test isDigit('7') && isAlpha('x') && upper('x') == 'X'
+# ANCHOR_END: charcodes

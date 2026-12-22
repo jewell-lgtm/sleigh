@@ -1,0 +1,39 @@
+# A*: Dijkstra steered by an estimate of the cost still to come
+
+# ANCHOR: field
+fn field(p) = [(q, 1) for q in neighbors4(p) if q[0] in 0..<41 && q[1] in 0..<41]
+
+var plain = 0
+var guided = 0
+
+test dijkstra((20, 20)) to((26, 29)) {
+  plain += 1
+  field(it)
+} == 15
+
+test astar((20, 20)) to((26, 29)) by(manhattan(_, (26, 29))) {
+  guided += 1
+  field(it)
+} == 15
+
+test (plain, guided) == (463, 69)
+# ANCHOR_END: field
+
+# ANCHOR: over
+roads = [
+  "depot": [("mill", 9), ("farm", 2)],
+  "farm": [("inn", 3)],
+  "inn": [("mill", 1)],
+  "mill": [],
+]
+
+honest = ["depot": 5, "farm": 4, "inn": 1, "mill": 0]
+gloomy = ["depot": 5, "farm": 12, "inn": 1, "mill": 0]
+
+test astar("depot") to("mill") by { honest[it] } { roads[it] } == 6
+test astar("depot") to("mill") by { gloomy[it] } { roads[it] } == 9
+# ANCHOR_END: over
+
+# ANCHOR: zero
+test astar("depot") to("mill") by { 0 } { roads[it] } == dijkstra("depot") to("mill") { roads[it] }
+# ANCHOR_END: zero

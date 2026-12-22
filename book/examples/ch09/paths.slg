@@ -1,0 +1,71 @@
+# counting every path through a graph with no cycles
+
+# ANCHOR: graph
+runs = [
+  "summit": ["ridge", "bowl"],
+  "ridge": ["bowl", "glade"],
+  "bowl": ["glade", "gully"],
+  "glade": ["lodge"],
+  "gully": ["lodge"],
+  "lodge": [],
+]
+# ANCHOR_END: graph
+
+# ANCHOR: count
+fn routes(n, goal) {
+  if n == goal { return 1 }
+  runs[n] |> map { routes(it, goal) } |> sum
+}
+
+test routes("summit", "lodge") == 5
+test routes("lodge", "summit") == 0
+# ANCHOR_END: count
+
+# ANCHOR: list
+fn allRoutes(n, goal) {
+  if n == goal { return [[n]] }
+  [[n] + rest for m in runs[n] for rest in allRoutes(m, goal)]
+}
+
+test allRoutes("ridge", "lodge") == [
+  ["ridge", "bowl", "glade", "lodge"],
+  ["ridge", "bowl", "gully", "lodge"],
+  ["ridge", "glade", "lodge"],
+]
+test len(allRoutes("summit", "lodge")) == 5
+# ANCHOR_END: list
+
+# A staircase: from step n you can go down one step or two.
+# ANCHOR: blowup
+var calls = 0
+
+fn hops(n) {
+  calls += 1
+  if n == 0 { return 1 }
+  [n - 1, n - 2] |> filter { it >= 0 } |> map(hops) |> sum
+}
+
+test hops(16) == 1597
+test calls == 4180
+# ANCHOR_END: blowup
+
+# ANCHOR: memo
+var memoCalls = 0
+
+memo fn quick(0) = 1
+memo fn quick(n) {
+  memoCalls += 1
+  [n - 1, n - 2] |> filter { it >= 0 } |> map(quick) |> sum
+}
+
+test quick(16) == 1597
+test memoCalls == 16
+test quick(200) == 453973694165307953197296969697410619233826
+# ANCHOR_END: memo
+
+# ANCHOR: via
+memo fn ways(n, goal) = if n == goal { 1 } else { sum([ways(m, goal) for m in runs[n]]) }
+
+test ways("summit", "lodge") == 5
+test ways("summit", "bowl") * ways("bowl", "lodge") == 4
+# ANCHOR_END: via

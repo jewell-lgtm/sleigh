@@ -1,0 +1,50 @@
+# two strings, two positions: the state is a pair of indexes
+
+# ANCHOR: glob
+# does the name fit the pattern? '?' is any one letter, '*' is any run of letters, even none.
+# i and j are how far along the pattern and the name we are
+memo fn fits(pat, name, i, j) {
+  if i == len(pat) { return j == len(name) }
+  if pat[i] == '*' {
+    return fits(pat, name, i + 1, j) || (j < len(name) && fits(pat, name, i, j + 1))
+  }
+  j < len(name) && (pat[i] == '?' || pat[i] == name[j]) && fits(pat, name, i + 1, j + 1)
+}
+
+test fits("s*gh", "sleigh", 0, 0)
+test fits("?o*", "holly", 0, 0)
+test !fits("?o*y", "robin", 0, 0)
+test fits("*", "", 0, 0)
+test !fits("*a*a*a*a*a*a*a*a*b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0, 0)
+# ANCHOR_END: glob
+
+# ANCHOR: lcs_top
+# length of the longest sequence of letters found, in order, in both a and b
+memo fn common(a, b, i, j) {
+  if i == len(a) || j == len(b) { return 0 }
+  if a[i] == b[j] { return 1 + common(a, b, i + 1, j + 1) }
+  max(common(a, b, i + 1, j), common(a, b, i, j + 1))
+}
+
+test common("snowflake", "cornflakes", 0, 0) == 6      # nflake
+test common("abc", "xyz", 0, 0) == 0
+# ANCHOR_END: lcs_top
+
+# ANCHOR: lcs_up
+# one row of the table per letter of a; row[j] is the answer for that much of a and b[0..<j]
+fn commonUp(a, b) {
+  var row = repeat(0, len(b) + 1)
+  for x in a {
+    var next = [0]
+    for (j, y) in enumerate(b) {
+      push(next, if x == y { row[j] + 1 } else { max(row[j + 1], next[j]) })
+    }
+    row = next
+  }
+  last(row)
+}
+
+test commonUp("snowflake", "cornflakes") == 6
+test commonUp("abc", "xyz") == 0
+test commonUp("", "abc") == 0
+# ANCHOR_END: lcs_up

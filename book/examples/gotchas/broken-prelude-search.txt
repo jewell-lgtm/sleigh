@@ -1,0 +1,3 @@
+fn bfs(start, goal) = "my own search"
+
+fn main() = floodfill(1) { [it + 1] |> filter { it < 4 } }

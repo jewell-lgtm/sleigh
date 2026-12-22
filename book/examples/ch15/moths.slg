@@ -1,0 +1,66 @@
+# puzzle: The Moth Census
+
+example = "egg: 1 larva
+larva: 1 pupa
+pupa: 1 adult
+adult: 1 adult, 3 egg"
+
+# ANCHOR: parse
+# [kind: [(count, kind), ...]]
+fn parse(text) = [kind: matches(rest, "(\d+) (\w+)") for [kind, rest] in text |> lines |> map(split(_, ": "))]
+# ANCHOR_END: parse
+
+# ANCHOR: slow
+# one month at a time, on a map of kind -> count
+fn month(rules, census) {
+  var next = [k: 0 for k in keys(rules)]
+  for (kind, n) in census {
+    for (k, into) in rules[kind] { next[into] += n * k }
+  }
+  next
+}
+
+fn slow(input, months) {
+  rules = parse(input)
+  start = [k: 0 for k in keys(rules)] + ["egg": 1]
+  iterate(start) { month(rules, it) } |> nth(months) |> values |> sum
+}
+# ANCHOR_END: slow
+
+# ANCHOR: matrix
+fn matmul(a, b, m) = [[sum([a[i][k] * b[k][j] for k in 0..<len(b)]) % m for j in 0..<len(b[0])] for i in 0..<len(a)]
+
+fn identity(n) = [[if i == j { 1 } else { 0 } for j in 0..<n] for i in 0..<n]
+
+fn matpow(a, 0, m) = identity(len(a))
+fn matpow(a, n, m) {
+  half = matpow(a, n // 2, m)
+  twice = matmul(half, half, m)
+  if n % 2 == 0 { twice } else { matmul(twice, a, m) }
+}
+
+# entry [i][j]: how many of kind i one individual of kind j turns into
+fn transition(rules) {
+  kinds = keys(rules)
+  [[sum([k for (k, into) in rules[from] if into == to]) for from in kinds] for to in kinds]
+}
+
+fn census(input, months, m) {
+  rules = parse(input)
+  kinds = keys(rules)
+  t = matpow(transition(rules), months, m)
+  # the start is one egg, so the answer is the egg column, added up
+  egg = indexOf(kinds, "egg")
+  sum([row[egg] for row in t]) % m
+}
+# ANCHOR_END: matrix
+
+# ANCHOR: tests
+test parse(example)["adult"] == [(1, "adult"), (3, "egg")]
+test transition(parse(example)) == [[1, 0, 0, 1], [3, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+test slow(example, 3) == 1 && slow(example, 4) == 4 && slow(example, 24) == 85168
+big = pow(10, 30)
+test all(0..40) { census(example, it, big) == slow(example, it) }
+test census(example, 200, pow(10, 60)) == 38146973765233587817402922273582984219680351
+test census(example, pow(10, 18), 1_000_000_000) == 331663568
+# ANCHOR_END: tests

@@ -1,0 +1,74 @@
+# things that go wrong with memo fn
+
+# ANCHOR: impure
+var limit = 3
+memo fn small(n) = n < limit
+
+test "a memo fn that reads a var remembers stale answers" {
+  before = small(5)
+  limit += 10
+  after = small(5)             # 5 < 13, but the cache still says false
+  (before, after) == (false, false)
+}
+# ANCHOR_END: impure
+
+# ANCHOR: pure
+memo fn smallUnder(n, limit) = n < limit
+
+test (smallUnder(5, 3), smallUnder(5, 13)) == (false, true)
+# ANCHOR_END: pure
+
+# ANCHOR: shared
+var work = 0
+memo fn triangle(0) = 0
+memo fn triangle(n) {
+  work += 1
+  n + triangle(n - 1)
+}
+
+test triangle(100) == 5050
+test work == 100
+test triangle(100) == 5050
+test work == 100               # the second test did no work: the cache outlived the first
+# ANCHOR_END: shared
+
+# ANCHOR: explode
+# routes from one corner of a w by h grid of streets to the other, moving right or down.
+# the path so far is an argument, so no two calls ever match and memo does nothing
+var routeCalls = 0
+memo fn routes(w, h, path) {
+  routeCalls += 1
+  if w == 0 || h == 0 { return 1 }
+  routes(w - 1, h, path + ['R']) + routes(w, h - 1, path + ['D'])
+}
+
+# only what the rest of the walk depends on
+var leanCalls = 0
+memo fn lean(w, h) {
+  leanCalls += 1
+  if w == 0 || h == 0 { return 1 }
+  lean(w - 1, h) + lean(w, h - 1)
+}
+
+test routes(8, 8, []) == 12870
+test routeCalls == 25739
+test lean(8, 8) == 12870
+test leanCalls == 80
+# ANCHOR_END: explode
+
+# ANCHOR: order
+# tried in this order whatever the source order: the literal, the guard, the list shapes
+memo fn change(n, [c, ...rest]) = change(n - c, [c] + rest) + change(n, rest)
+memo fn change(n, []) = 0
+memo fn change(n, coins) if n < 0 = 0
+memo fn change(0, coins) = 1
+
+test change(10, [1, 2, 5]) == 10
+# ANCHOR_END: order
+
+# ANCHOR: deep
+fn down(0) = 0
+fn down(n) = 1 + down(n - 1)
+
+test down(100000) == 100000    # fine; at 400 000 calls deep the interpreter stops with an error
+# ANCHOR_END: deep

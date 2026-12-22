@@ -1,0 +1,48 @@
+# Appendix B, fixed forms: values.
+
+# ANCHOR: fraction
+xs = [1, 2, 3, 4, 5]
+test xs[len(xs) // 2] == 3
+test 7 / 2 != 3 && str(7 / 2) == "7/2"
+test 7 // 2 == 3 && -7 // 2 == -4
+test 6 / 2 == 3                                  # a whole result is a plain int again
+test floor(7 / 2) == 3 && ceil(7 / 2) == 4 && round(7 / 2) == 4
+test floor(-7 / 2) == -4
+# ANCHOR_END: fraction
+
+# ANCHOR: infinite
+test find(0..) { it % 7 == 3 } == 3
+test 0.. |> take(3) == [0, 1, 2]
+test iterate(1) { it * 2 } |> take(4) == [1, 2, 4, 8]
+test iterate(1) { it * 2 } |> nth(10) == 1024
+fn firstOver(limit) {
+  for x in 0.. {
+    if x * x > limit { return x }
+  }
+}
+test firstOver(50) == 8
+# ANCHOR_END: infinite
+
+# ANCHOR: nocase
+fn step(line) = match line {
+  case "L{n:int}" => -n
+  case "R{n:int}" => n
+  case _ => 0
+}
+test "L5\nR3\nU2" |> lines |> map(step) |> sum == -2
+# ANCHOR_END: nocase
+
+# ANCHOR: find
+fn firstOrNone(ys, ok) {
+  hits = filter(ys, ok)
+  if len(hits) > 0 { hits[0] } else { () }
+}
+test firstOrNone([1, 2, 3]) { it > 5 } == ()
+test firstOrNone([1, 2, 3]) { it > 1 } == 2
+# ANCHOR_END: find
+
+# ANCHOR: ints
+test ints("3-7") == [3, -7]
+test ints(replace("3-7", "-") with(" ")) == [3, 7]
+test matches("3-7", "\d+") == [3, 7]
+# ANCHOR_END: ints

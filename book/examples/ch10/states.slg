@@ -1,0 +1,53 @@
+# more state designs: what you carry, and what time it is
+
+# Boots or skates. '.' is a path (either will do), ':' is snow (boots), '=' is ice (skates).
+# ANCHOR: gear
+lake = "S.=====.E
+:#######:
+:#######:
+:::::::::"
+
+allowed = ['.': #["boots", "skates"], 'S': #["boots", "skates"], 'E': #["boots", "skates"],
+           ':': #["boots"], '=': #["skates"]]
+
+fn other(gear) = if gear == "boots" { "skates" } else { "boots" }
+
+fn gearMoves(g, (p, gear)) {
+  walk = [((q, gear), 1) for q in neighbors4(p) within(g) if g[q] != '#' && gear in allowed[g[q]]]
+  if other(gear) in allowed[g[p]] { walk + [((p, other(gear)), 2)] } else { walk }
+}
+
+test "boots or skates" {
+  g = grid(lake)
+  start = (locate(g, 'S'), "boots")
+  goal = locate(g, 'E')
+  inBoots = dijkstra(start) to((goal, "boots")) { gearMoves(g, it) }
+  either = dijkstra(start) to { p, gear => p == goal } { gearMoves(g, it) }
+  (inBoots, either) == (12, 10)
+}
+# ANCHOR_END: gear
+
+# Gate 'a' is open during minutes 0-1 of every 6, gate 'b' during minutes 3-5.
+# ANCHOR: gates
+yard = "S.a..
+##.#b
+...#E"
+
+fn passable(ch, t) = match ch {
+  case '#' => false
+  case 'a' => t % 6 < 2
+  case 'b' => t % 6 >= 3
+  case _ => true
+}
+
+fn yardMoves(g, (p, t)) {
+  t2 = (t + 1) % 6
+  [((q, t2), 1) for q in [p] + neighbors4(p) within(g) if passable(g[q], t + 1)]
+}
+
+test "wait for the gate" {
+  g = grid(yard)
+  goal = locate(g, 'E')
+  dijkstra((locate(g, 'S'), 0)) to { p, t => p == goal } { yardMoves(g, it) } == 10
+}
+# ANCHOR_END: gates

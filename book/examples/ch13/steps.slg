@@ -1,0 +1,62 @@
+# a simulation is a start state and a pure step function
+
+# ANCHOR: step
+# a sledge on the flat: (position, speed). each second it moves, then friction takes 1 off the speed
+fn glide((x, v)) = (x + v, max(v - 1, 0))
+
+test glide((0, 5)) == (5, 4)
+test glide((15, 0)) == (15, 0)
+# ANCHOR_END: step
+
+# ANCHOR: iterate
+run = iterate((0, 5), glide)
+
+test run |> take(4) == [(0, 5), (5, 4), (9, 3), (12, 2)]
+test run |> nth(3) == (12, 2)
+test run |> find { x, v => v == 0 } == (15, 0)
+test iterate((0, 5)) { glide(it) } |> nth(100) == (15, 0)
+# ANCHOR_END: iterate
+
+# ANCHOR: loop
+# the same with a loop, for when you also want to know how long it took
+fn stopsAfter(start) {
+  var s = start
+  var t = 0
+  while s[1] != 0 {
+    s = glide(s)
+    t += 1
+  }
+  (t, s[0])
+}
+
+test stopsAfter((0, 5)) == (5, 15)
+# ANCHOR_END: loop
+
+# ANCHOR: clock
+# or put the clock in the state and let find hand it back
+test iterate((0, (0, 5))) { t, s => (t + 1, glide(s)) } |> find { t, s => s[1] == 0 } == (5, (15, 0))
+# ANCHOR_END: clock
+
+# ANCHOR: stable
+# keep stepping until a step changes nothing
+fn settle(start, step) = iterate(start, step) |> find { step(it) == it }
+
+# heat spreading along a rod: each inner cell moves halfway (rounding down) to the mean of its neighbours
+fn spread(xs) = [
+  if i == 0 || i == len(xs) - 1 { xs[i] } else { (xs[i] + (xs[i - 1] + xs[i + 1]) // 2) // 2 }
+  for i in 0..<len(xs)
+]
+
+test spread([90, 0, 0, 0, 10]) == [90, 22, 0, 2, 10]
+test settle([90, 0, 0, 0, 10], spread) == [90, 66, 45, 26, 10]
+# ANCHOR_END: stable
+
+# ANCHOR: scan
+# stock in the storeroom after each delivery (+) and each order (-)
+moves = [12, -5, -4, 6, -11, 9, -3]
+levels = scan(moves) from(0) { level, m => level + m }
+
+test levels == [0, 12, 7, 3, 9, -2, 7, 4]
+test max(levels) == 12
+test enumerate(levels) |> find { i, level => level < 0 } == (5, -2)     # after the 5th move
+# ANCHOR_END: scan

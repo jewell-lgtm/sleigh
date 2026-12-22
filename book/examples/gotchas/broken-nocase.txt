@@ -1,0 +1,5 @@
+fn step(line) = match line {
+  case "L{n:int}" => -n
+  case "R{n:int}" => n
+}
+fn main() = "L5\nR3\nU2" |> lines |> map(step) |> sum

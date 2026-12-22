@@ -1,0 +1,79 @@
+# Appendix B, fixed forms: syntax.
+
+# ANCHOR: range
+xs = [10, 20, 30]
+test sum([xs[i] for i in 0..<len(xs)]) == 60
+test len(1..5) == 5 && len(1..<5) == 4
+test sum(xs) == 60                               # better still: no indexes
+# ANCHOR_END: range
+
+# ANCHOR: ifblock
+fn report(xs) {
+  bad = any(xs) { it < 0 }
+  if bad { "has a negative" } else { "all fine" }
+}
+fn report2(xs) = if any(xs, _ < 0) { "has a negative" } else { "all fine" }
+
+test report([1, -2, 3]) == "has a negative" && report2([1, 2]) == "all fine"
+# ANCHOR_END: ifblock
+
+# ANCHOR: amp
+flags = 6
+test (flags & 4) != 0
+test (6 & 3) == 2 && (6 | 3) == 7
+test 6 ^ 3 == 5 && 1 << 4 == 16                  # ^ and the shifts bind tighter than ==
+# ANCHOR_END: amp
+
+# ANCHOR: lines
+fn three() {
+  a = 1
+  b = 2
+  total = a + b +
+    3
+  [a, b, total]
+    |> map(_ * 2)
+    |> sum
+}
+test three() == 18
+# ANCHOR_END: lines
+
+# ANCHOR: capital
+fn double(n) = n * 2
+fn area(width, height) = width * height
+fn atLimit(n) {
+  limit = 3
+  match n {
+    case x if x == limit => "at the limit"
+    case _ => "not at the limit"
+  }
+}
+test double(4) == 8 && area(2, 3) == 6
+test atLimit(3) == "at the limit" && atLimit(7) == "not at the limit"
+# ANCHOR_END: capital
+
+# ANCHOR: shadow
+fn firstTwice(ys) {
+  head = ys[0]
+  first(ys) + head
+}
+test firstTwice([4, 5, 6]) == 8
+# ANCHOR_END: shadow
+
+# ANCHOR: braces
+n = 5
+test "n is " + str(n) == "n is 5"
+test "n is {n}" != "n is 5"                      # in an expression the braces are just text
+
+fn steps(line) = match line {
+  case "move {k:int}" => k                       # in a case they capture
+  case _ => 0
+}
+test steps("move 3") == 3
+test join(["n=", 5, ", xs=", [1, 2]]) == "n=5, xs=[1, 2]"
+# ANCHOR_END: braces
+
+# ANCHOR: tuplepattern
+test [a + b for [a, b] in combinations([1, 2, 3], 2)] == [3, 4, 5]
+test [a + b for (a, b) in pairs([1, 2, 3])] == [3, 4, 5]
+test [a + b for (a, b) in combinations([1, 2, 3], 2)] == []     # wrong pattern, no complaint
+# ANCHOR_END: tuplepattern

@@ -1,0 +1,20 @@
+# ANCHOR: sets
+a = #[1, 2, 3]
+b = #[3, 4]
+test a + b == #[1, 2, 3, 4]                # union
+test a - b == #[1, 2]                      # difference
+test (a & b) == #[3]                       # intersection: note the brackets
+test len(a & b) == 1                       # inside a call there is nothing to bracket
+# ANCHOR_END: sets
+
+# ANCHOR: lists
+test [1, 2] + [2, 3] == [1, 2, 2, 3]       # lists just join
+test set([1, 2]) - set([2, 3]) == #[1]     # to subtract, go through sets
+# ANCHOR_END: lists
+
+# ANCHOR: maps
+stock = ["sled": 4, "bell": 12]
+test stock + ["bell": 1, "drum": 2] == ["bell": 1, "drum": 2, "sled": 4]   # right side wins
+test stock - #["sled", "kite"] == ["bell": 12]                             # drop these keys
+test merge(stock, ["bell": 1]) with { x, y => x + y } == ["bell": 13, "sled": 4]
+# ANCHOR_END: maps

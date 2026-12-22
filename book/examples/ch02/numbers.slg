@@ -1,0 +1,28 @@
+# ANCHOR: ints
+test 2 * 3 + 4 == 10
+test 1_000_000 == 1e6                      # two ways to write a million
+test pow(2, 100) == 1267650600228229401496703205376
+test product(1..25) == 15511210043330985984000000
+# ANCHOR_END: ints
+
+# ANCHOR: division
+test 7 // 2 == 3                           # floor division
+test 7 % 2 == 1
+test -7 // 2 == -4                         # floors, does not truncate
+test -7 % 2 == 1                           # never negative for a positive modulus
+test 7 / 2 != 3                            # / is exact: this is seven halves
+# ANCHOR_END: division
+
+# ANCHOR: fractions
+test 1 / 3 + 1 / 6 == 1 / 2
+test 6 / 3 == 2                            # a whole result is a plain int
+test str(4 / 6) == "2/3"                   # always in lowest terms
+test floor(7 / 2) == 3 && ceil(7 / 2) == 4
+# ANCHOR_END: fractions
+
+# ANCHOR: bools
+test true && !false
+test 1 < 2 || 1 / 0 == 0                   # || stops at the first true: no division happens
+test 3 != 4 && 3 <= 3
+test (if 2 > 1 { "yes" } else { "no" }) == "yes"
+# ANCHOR_END: bools

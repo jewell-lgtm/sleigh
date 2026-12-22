@@ -1,0 +1,116 @@
+# Mapping intervals through shift rules by splitting them. hi is inclusive.
+# A rule is (lo, hi, shift): numbers in lo..hi move by shift.
+
+# ANCHOR: one
+fn moveOne(x, rules) {
+  for (lo, hi, shift) in rules {
+    if lo <= x && x <= hi { return x + shift }
+  }
+  x
+}
+# ANCHOR_END: one
+
+# ANCHOR: through
+fn through(piece, rules) {
+  var todo = [piece]           # pieces no rule has claimed yet
+  var moved = []
+  for (lo, hi, shift) in rules {
+    var rest = []
+    for (a, b) in todo {
+      if b < lo || hi < a {
+        rest += [(a, b)]       # this rule misses the piece entirely
+      } else {
+        moved += [(max(a, lo) + shift, min(b, hi) + shift)]
+        if a < lo { rest += [(a, lo - 1)] }
+        if hi < b { rest += [(hi + 1, b)] }
+      }
+    }
+    todo = rest
+  }
+  moved + todo
+}
+# ANCHOR_END: through
+
+# ANCHOR: throughtests
+stage = [(5, 14, 100), (15, 30, -15)]
+test through((10, 19), stage) == [(110, 114), (0, 4)]
+test through((0, 40), stage) == [(105, 114), (0, 15), (0, 4), (31, 40)]
+test through((50, 60), stage) == [(50, 60)]
+
+# the pieces hold exactly the numbers you get one at a time
+fn spread(ivs) = sort(flatMap(ivs) { lo, hi => list(lo..hi) })
+test spread(through((0, 40), stage)) == sort([moveOne(x, stage) for x in 0..40])
+# ANCHOR_END: throughtests
+
+# ANCHOR: stages
+fn throughAll(ivs, stages) = fold(stages) from(ivs) { pieces, rules =>
+  flatMap(pieces) { through(it, rules) }
+}
+# ANCHOR_END: stages
+
+# ANCHOR: parse
+fn parseRule(line) = match line {
+  case "{lo:int}-{hi:int} {shift:int}" => (lo, hi, shift)
+}
+
+fn parseRange(word) = match word {
+  case "{lo:int}-{hi:int}" => (lo, hi)
+}
+
+fn parse(text) {
+  blocks = paragraphs(text)
+  tickets = blocks[0] |> words |> drop(1) |> map(parseRange)
+  stages = blocks |> drop(1) |> map { lines(it) |> map(parseRule) }
+  (tickets, stages)
+}
+# ANCHOR_END: parse
+
+# ANCHOR: solve
+fn size((lo, hi)) = hi - lo + 1
+
+fn clip((a, b), (c, d)) = (max(a, c), min(b, d))
+
+fn winners(text, window) {
+  (tickets, stages) = parse(text)
+  throughAll(tickets, stages)
+    |> map(clip(_, window))
+    |> filter { lo, hi => lo <= hi }
+    |> map(size)
+    |> sum
+}
+
+fn main(input) = winners(input, (40, 50))
+# ANCHOR_END: solve
+
+# ANCHOR: tests
+example = "tickets: 10-19 40-44
+
+5-14 +100
+15-30 -15
+40-41 +3
+
+100-120 -60
+0-9 +200"
+
+test parse(example)[0] == [(10, 19), (40, 44)]
+test parse(example)[1][1] == [(100, 120, -60), (0, 9, 200)]
+after = throughAll([(10, 19), (40, 44)], parse(example)[1])
+test after == [(50, 54), (200, 204), (43, 44), (42, 44)]
+test winners(example, (40, 50)) == 6
+
+# one at a time, for checking
+fn slow(text, (wlo, whi)) {
+  (tickets, stages) = parse(text)
+  count(flatMap(tickets) { lo, hi => list(lo..hi) }) { x =>
+    y = fold(stages) from(x) { v, rules => moveOne(v, rules) }
+    wlo <= y && y <= whi
+  }
+}
+test slow(example, (40, 50)) == 6
+
+big = "tickets: 0-9999999999
+
+0-4999999999 +5000000000
+5000000000-9999999999 -5000000000"
+test winners(big, (0, 99)) == 100
+# ANCHOR_END: tests

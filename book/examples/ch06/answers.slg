@@ -1,0 +1,90 @@
+# Chapter 6: answers to the exercises
+
+# ANCHOR: ex1
+fn scores(text) = [name: ints(marks) for [name, marks] in text |> lines |> map(split(_, ": "))]
+
+fn winner(text) = scores(text) |> maxBy { name, marks => sum(marks) } |> first
+
+card = "Holly: 7, 9, 4
+Pip: 10, 10
+Tinsel: 3, 8, 8, 2"
+
+test scores(card)["Pip"] == [10, 10]
+test winner(card) == "Tinsel"
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn arrival(line) = match line {
+  case "{h:int}:{m:int} {place:word} +{late:int}" => (h * 60 + m + late, place)
+  case "{h:int}:{m:int} {place:word} on time"     => (h * 60 + m, place)
+}
+
+fn lastIn(text) = text |> lines |> map(arrival) |> max |> last
+
+board = "08:15 Sprucewood +3
+09:40 Tarn on time
+09:05 Millbrook +38
+07:59 Crag +0"
+
+test arrival("08:15 Sprucewood +3") == (498, "Sprucewood")
+test lastIn(board) == "Millbrook"
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn bits(column) = int(column |> map { if it == '#' { 1 } else { 0 } } |> join) base(2)
+
+fn columnCodes(text) = text |> lines |> transpose |> map(bits)
+
+panel = "#..#
+.#.#
+##.."
+
+test columnCodes(panel) == [5, 3, 0, 6]
+test sum(columnCodes(panel)) == 14
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+type Item = Toy(int) | Named(str) | Crate(list)
+
+fn tokens(text) = matches(text, "\(|\)|\w+")
+
+fn leaf(n: int) = Toy(n)
+fn leaf(s: str) = Named(s)
+
+fn item(toks, at) = if toks[at] == "(" { crate(toks, at + 1) } else { (leaf(toks[at]), at + 1) }
+
+fn crate(toks, start) {
+  var inside = []
+  var at = start
+  while toks[at] != ")" {
+    (thing, next) = item(toks, at)
+    push(inside, thing)
+    at = next
+  }
+  (Crate(inside), at + 1)
+}
+
+fn parse(text) = item(tokens(text), 0)[0]
+
+fn names(Named(s)) = [s]
+fn names(Toy(_)) = []
+fn names(Crate(things)) = things |> flatMap(names)
+
+test parse("(3 bell (2 star))") == Crate([Toy(3), Named("bell"), Crate([Toy(2), Named("star")])])
+test names(parse("(3 bell (2 star) () (((holly))))")) == ["bell", "star", "holly"]
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn span(text) = match text {
+  case "{lo:int}-{hi:int}" => (lo, hi)
+  case "{n:int}"           => (n, n)
+}
+
+fn spans(line) = line |> split(",") |> map(span)
+
+fn covered(line) = spans(line) |> map { lo, hi => hi - lo + 1 } |> sum
+
+test spans("4-9,12,15-20") == [(4, 9), (12, 12), (15, 20)]
+test covered("4-9,12,15-20") == 13
+test ints("4-9,12,15-20") == [4, -9, 12, 15, -20]
+# ANCHOR_END: ex5

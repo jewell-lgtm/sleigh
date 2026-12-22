@@ -1,0 +1,25 @@
+# exact fractions
+
+# ANCHOR: exact
+test 1 / 3 + 1 / 6 == 1 / 2
+test 1 / 10 + 2 / 10 == 3 / 10          # the sum that floating point gets wrong
+test 6 / 3 == 2 && str(6 / 4) == "3/2"  # lowest terms; whole results are plain ints
+test (1 / 3) * 3 == 1
+# ANCHOR_END: exact
+
+# ANCHOR: parts
+x = 22 / 7
+test num(x) == 22 && den(x) == 7
+test floor(x) == 3 && ceil(x) == 4 && round(x) == 3
+test floor(-x) == -4 && ceil(-x) == -3
+test round(5 / 2) == 3                  # halves round up
+test x // 1 == 3 && x % 1 == 1 / 7      # whole part and fractional part
+# ANCHOR_END: parts
+
+# ANCHOR: whole
+fn isWhole(x) = den(x) == 1
+
+test isWhole(84 / 7) && !isWhole(85 / 7)
+test isWhole(pow(10, 40) / pow(10, 39))
+test !isWhole((pow(10, 40) + 1) / pow(10, 39))
+# ANCHOR_END: whole

@@ -1,0 +1,54 @@
+# ANCHOR: time
+type Time = Time(int, int)        # hours and minutes; the chapter Types and match explains type
+
+# a time plus some minutes, wrapping at midnight
+fn Time(h, m) + mins: int {
+  total = (h * 60 + m + mins) % (24 * 60)
+  Time(total // 60, total % 60)
+}
+
+# the minutes from one time to another
+fn Time(h, m) - Time(h2, m2) = (h * 60 + m) - (h2 * 60 + m2)
+
+test Time(9, 50) + 25 == Time(10, 15)
+test Time(23, 50) + 20 == Time(0, 10)
+test Time(9, 5) - Time(8, 50) == 15
+test Time(9, 5) + 10 - Time(9, 0) == 15
+# ANCHOR_END: time
+
+# ANCHOR: builtin
+# everything built on + picks the new meaning up
+shifts = [30, 45, 15]
+test fold(shifts) from(Time(8, 0)) { t, mins => t + mins } == Time(9, 30)
+test 1 + 2 == 3                   # ints are untouched: no clause above matches them
+# ANCHOR_END: builtin
+
+# ANCHOR: unary
+type Turn = Left | Right
+
+fn -Left = Right
+fn -Right = Left
+
+test -Left == Right
+test [Left, Left, Right] |> map { -it } == [Right, Right, Left]
+# ANCHOR_END: unary
+
+# ANCHOR: symbols
+# a new operator is any run of symbol characters
+fn a <-> b = abs(a - b)           # how far apart
+fn a ** b = pow(a, b)
+
+test (3 <-> 10) == 7
+test 2 ** 10 == 1024
+# ANCHOR_END: symbols
+
+# ANCHOR: precedence
+# precedence comes from the first character of the operator
+
+# ** starts with *, so it sits level with * and groups from the left
+test 2 * 3 ** 2 == 36             # (2 * 3) ** 2, not 2 * 9
+test 2 ** 3 ** 2 == 64            # (2 ** 3) ** 2
+
+# <-> starts with <, so it sits with the comparisons: looser than + and -, tighter than ==
+test 2 + 3 <-> 10 - 1 == 4        # ((2 + 3) <-> (10 - 1)) == 4
+# ANCHOR_END: precedence

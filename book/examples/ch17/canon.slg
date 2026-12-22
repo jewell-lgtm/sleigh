@@ -1,0 +1,45 @@
+# Removing duplicates: a set, and a canonical form so that equal things look equal.
+
+fn choose(n, k) = product((n - k + 1)..n) // product(1..k)
+
+# ANCHOR: dice
+# three dice, order ignored: sort each roll so (2, 5, 1) and (1, 2, 5) become the same value
+rolls = [[a, b, c] for a in 1..6 for b in 1..6 for c in 1..6]
+test len(rolls) == 216
+test len(set(rolls)) == 216                     # as lists they are all different
+test len(#[sort(r) for r in rolls]) == 56
+test choose(6 + 3 - 1, 3) == 56                 # stars and bars: 3 dice among 6 faces
+# ANCHOR_END: dice
+
+# ANCHOR: pair
+# an unordered pair: put the smaller first
+fn link(a, b) = if a <= b { (a, b) } else { (b, a) }
+test link("mill", "barn") == link("barn", "mill")
+test len(#[link(a, b) for (a, b) in [(1, 2), (2, 1), (3, 1), (1, 3), (1, 2)]]) == 2
+# ANCHOR_END: pair
+
+# ANCHOR: ring
+# a ring of beads has no first bead: take the smallest of its rotations
+fn rotations(xs) = [drop(xs, i) + take(xs, i) for i in 0..<len(xs)]
+fn ring(xs) = min(rotations(xs))
+
+test ring([2, 3, 1]) == [1, 2, 3] && ring([3, 1, 2]) == [1, 2, 3]
+test ring([1, 3, 2]) != ring([1, 2, 3])         # a different ring, unless you may flip it
+
+# and if it may be turned over as well
+fn bracelet(xs) = min(ring(xs), ring(reverse(xs)))
+test bracelet([1, 3, 2]) == bracelet([1, 2, 3])
+
+# rings of 4 beads in 2 colours
+strings = [[a, b, c, d] for a in "rg" for b in "rg" for c in "rg" for d in "rg"]
+test len(#[ring(s) for s in strings]) == 6
+# ANCHOR_END: ring
+
+# ANCHOR: state
+# a search state: the room the robot is in, and the room each of four identical crates is in.
+# Sorting the crates makes states that differ only in which crate is which coincide.
+fn canon(robot, crates) = (robot, sort(crates))
+test canon(1, [3, 1, 2, 1]) == canon(1, [1, 2, 1, 3])
+states = #[canon(l, [a, b, c, d]) for l in 1..3 for a in 1..3 for b in 1..3 for c in 1..3 for d in 1..3]
+test len(states) == 3 * 15                      # down from 3 * 81
+# ANCHOR_END: state

@@ -1,0 +1,75 @@
+# Puzzle: the carol round. Try every order, then try fewer.
+
+# ANCHOR: parse
+fn parse(text) {
+  var dist = [:]
+  for line in lines(text) {
+    (a, b, d) = match line {
+      case "{a:word}-{b:word} {d:int}" => (a, b, d)
+    }
+    dist[(a, b)] = d
+    dist[(b, a)] = d
+  }
+  dist
+}
+
+fn places(dist) = list(#[a for ((a, b), d) in dist])
+# ANCHOR_END: parse
+
+# ANCHOR: length
+# the length of a round trip: each stop to the next, and the last back to the first
+fn roundTrip(dist, order) = sum([dist[(order[i - 1], order[i])] for i in 0..<len(order)])
+# ANCHOR_END: length
+
+# ANCHOR: naive
+fn shortestNaive(text) {
+  dist = parse(text)
+  permutations(places(dist)) |> map(roundTrip(dist, _)) |> min
+}
+# ANCHOR_END: naive
+
+# ANCHOR: fixed
+# a round trip has no real start: pin the first place and order only the others
+fn shortest(text) {
+  dist = parse(text)
+  all = places(dist)
+  home = all[0]
+  permutations(drop(all, 1)) |> map { roundTrip(dist, [home] + it) } |> min
+}
+# ANCHOR_END: fixed
+
+# ANCHOR: mirror
+# and each loop appears twice, once in each direction: keep the one whose second stop
+# sorts before its last
+fn shortestHalf(text) {
+  dist = parse(text)
+  all = places(dist)
+  home = all[0]
+  permutations(drop(all, 1))
+    |> filter { it[0] < it[-1] }
+    |> map { roundTrip(dist, [home] + it) }
+    |> min
+}
+
+fn main(input) = shortest(input)
+# ANCHOR_END: mirror
+
+# ANCHOR: tests
+example = "Forge-Mill 4
+Forge-Barn 7
+Forge-Pond 3
+Forge-Inn 8
+Mill-Barn 2
+Mill-Pond 6
+Mill-Inn 5
+Barn-Pond 5
+Barn-Inn 1
+Pond-Inn 9"
+
+test places(parse(example)) == ["Barn", "Forge", "Inn", "Mill", "Pond"]
+test roundTrip(parse(example), ["Forge", "Mill", "Barn", "Pond"]) == 4 + 2 + 5 + 3
+test shortestNaive(example) == 18
+test shortest(example) == 18
+test shortestHalf(example) == 18
+test roundTrip(parse(example), ["Forge", "Pond", "Barn", "Inn", "Mill"]) == 18
+# ANCHOR_END: tests

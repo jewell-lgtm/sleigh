@@ -1,0 +1,120 @@
+# answers to the exercises of chapter 15
+
+# --- helpers copied from the chapter ---
+# Reduced row echelon form of a list of rows. Gives (rows, pivot columns).
+# Arithmetic is exact, so any non-zero entry will do as a pivot.
+fn rref(rows) {
+  var m = rows
+  var pivots = []
+  var r = 0
+  for c in 0..<len(m[0]) {
+    candidates = [i for i in r..<len(m) if m[i][c] != 0]
+    if candidates == [] { continue }
+    p = candidates[0]
+    pivotRow = [x / m[p][c] for x in m[p]]
+    m[p] = m[r]
+    m[r] = pivotRow
+    for i in 0..<len(m) {
+      f = m[i][c]
+      if i != r && f != 0 {
+        m[i] = [x - f * y for (x, y) in zip(m[i], pivotRow)]
+      }
+    }
+    pivots += [c]
+    r += 1
+  }
+  (m, pivots)
+}
+
+type Answer = One(list) | Many(int) | Nothing
+
+fn augment(a, b) = [row + [x] for (row, x) in zip(a, b)]
+
+fn solve(a, b) {
+  n = len(a[0])
+  (m, pivots) = rref(augment(a, b))
+  if n in pivots { return Nothing }
+  if len(pivots) < n { return Many(n - len(pivots)) }
+  One([m[i][n] for i in 0..<n])
+}
+
+fn cross((ax, ay), (bx, by)) = ax * by - ay * bx
+
+fn matmulMod(a, b, m) = [[sum([a[i][k] * b[k][j] for k in 0..<len(b)]) % m for j in 0..<len(b[0])] for i in 0..<len(a)]
+
+fn identity(n) = [[if i == j { 1 } else { 0 } for j in 0..<n] for i in 0..<n]
+
+fn matpowMod(a, 0, m) = identity(len(a))
+fn matpowMod(a, n, m) {
+  half = matpowMod(a, n // 2, m)
+  twice = matmulMod(half, half, m)
+  if n % 2 == 0 { twice } else { matmulMod(twice, a, m) }
+}
+
+fn area(corners) = abs(sum([cross(p, q) for (p, q) in zip(corners, corners[1..] + [corners[0]])])) / 2
+fn onBoundary(corners) = sum([gcd(q[0] - p[0], q[1] - p[1]) for (p, q) in zip(corners, corners[1..] + [corners[0]])])
+
+fn differences(xs) = [b - a for [a, b] in windows(xs, 2)]
+fn degree(xs) = if all(xs, _ == 0) { -1 } else { 1 + degree(differences(xs)) }
+fn lagrange(points, x) = sum([y * product([(x - xj) / (xi - xj) for (xj, _) in points if xj != xi]) for (xi, y) in points])
+
+# ANCHOR: ex1
+fn isCount(x) = den(x) == 1 && x >= 0
+
+# pumps[j][i]: litres that one stroke of pump j adds to tank i
+fn strokesN(pumps, tanks) = countsOf(solve(transpose(pumps), tanks))
+
+fn countsOf(One(xs)) = if all(xs, isCount) { xs } else { () }
+fn countsOf(other) = ()
+
+test strokesN([[3, 5], [7, 2]], [44, 25]) == [3, 5]
+test strokesN([[2, 1, 0], [1, 3, 1], [0, 2, 5]], [9, 22, 28]) == [3, 3, 5]
+test strokesN([[2, 1, 0], [1, 3, 1], [0, 2, 5]], [9, 22, 29]) == ()
+test strokesN([[1, 2, 3], [2, 4, 6], [1, 0, 0]], [3, 6, 9]) == ()
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn collinear(a, b, c) = cross(b - a, c - a) == 0
+
+fn between(lo, x, hi) = min([lo, hi]) <= x && x <= max([lo, hi])
+
+fn onSegment(p, a, b) = collinear(a, b, p) && between(a[0], p[0], b[0]) && between(a[1], p[1], b[1])
+
+test collinear((0, 0), (2, 3), (6, 9)) && !collinear((0, 0), (2, 3), (6, 8))
+test onSegment((4, 6), (2, 3), (6, 9)) && onSegment((2, 3), (2, 3), (6, 9))
+test !onSegment((8, 12), (2, 3), (6, 9))
+test onSegment((5 / 2, 15 / 4), (2, 3), (6, 9))
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+memo fn climb(n) if n < 0 = 0
+memo fn climb(0) = 1
+memo fn climb(n) = climb(n - 1) + climb(n - 2) + climb(n - 3)
+
+# (c(n), c(n-1), c(n-2)) = t * (c(n-1), c(n-2), c(n-3))
+fn climbMod(n, m) = matpowMod([[1, 1, 1], [1, 0, 0], [0, 1, 0]], n, m)[0][0]
+
+test [climb(n) for n in 0..6] == [1, 1, 2, 4, 7, 13, 24]
+test all(0..60) { climbMod(it, 1_000_000_007) == climb(it) % 1_000_000_007 }
+test climbMod(pow(10, 15), 1_000_000_007) == 60097942
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# inside + boundary, with inside taken from Pick's theorem
+fn covered(corners) = area(corners) + onBoundary(corners) / 2 + 1
+
+field = [(6, 0), (6, 3), (4, 5), (1, 5), (0, 3), (0, 0)]
+test covered(field) == 19 + 18
+test covered([(0, 0), (4, 0), (4, 3), (0, 3)]) == 5 * 4
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn cubes(n) = sum([i * i * i for i in 1..n])
+
+samples = [(n, cubes(n)) for n in 0..6]
+
+test degree([y for (_, y) in samples]) == 4
+test lagrange(take(samples, 5), 6) == cubes(6)
+test lagrange(take(samples, 5), 100) == 25502500
+test lagrange(take(samples, 5), pow(10, 9)) == 250000000500000000250000000000000000
+# ANCHOR_END: ex5

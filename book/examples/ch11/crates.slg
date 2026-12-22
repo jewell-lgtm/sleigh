@@ -1,0 +1,62 @@
+# Puzzle: crates in crates
+
+example = "[4 [2 [7] 1] [] 3]"
+
+# ANCHOR: tokens
+fn tokens(text) = matches(text, "\[|\]|\d+")
+
+test tokens("[4 [10]]") == ["[", 4, "[", 10, "]", "]"]
+# ANCHOR_END: tokens
+
+# ANCHOR: parse
+type Item = Gift(int) | Crate(list)
+
+# one item off the front of the tokens: (the item, the tokens after it)
+fn item(["[", ...rest]) {
+  (inside, after) = items(rest)
+  (Crate(inside), after)
+}
+fn item([n, ...rest]) = (Gift(n), rest)
+
+# items up to the closing bracket: (the items, the tokens after the bracket)
+fn items(["]", ...rest]) = ([], rest)
+fn items(toks) {
+  (one, after) = item(toks)
+  (more, end) = items(after)
+  ([one] + more, end)
+}
+
+fn parse(text) = item(tokens(text))[0]
+
+test parse("[4 [10]]") == Crate([Gift(4), Crate([Gift(10)])])
+test parse("[]") == Crate([])
+# ANCHOR_END: parse
+
+# ANCHOR: load
+fn load(Gift(w)) = w
+fn load(Crate(inside)) = 2 + sum(map(inside, load))
+
+test load(parse(example)) == 25
+# ANCHOR_END: load
+
+# ANCHOR: cost
+# the lifting cost of everything in this item, which sits at this depth
+fn cost(Gift(_), depth) = 0
+fn cost(Crate(inside), depth) =
+  depth * load(Crate(inside)) + sum([cost(x, depth + 1) for x in inside])
+
+fn main(input) = cost(parse(input), 1)
+
+test main(example) == 84
+# ANCHOR_END: cost
+
+# ANCHOR: onepass
+# (load, cost) together, so every crate is weighed once
+fn both(Gift(w), depth) = (w, 0)
+fn both(Crate(inside), depth) {
+  (w, c) = sum([both(x, depth + 1) for x in inside] + [(2, 0)])
+  (w, c + depth * w)
+}
+
+test both(parse(example), 1) == (25, 84)
+# ANCHOR_END: onepass

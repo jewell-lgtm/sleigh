@@ -1,0 +1,50 @@
+# ANCHOR: ex1
+fn step("add", n) = { it + n }
+fn step("times", n) = { it * n }
+fn step("cap", n) = { min(it, n) }
+fn step("minus", n) = { max(0, it - n) }
+
+fn bake(lump, card) = fold(card) from(lump) { size, f => f(size) }
+
+test step("minus", 4)(10) == 6
+test step("minus", 4)(3) == 0
+test bake(5, [step("minus", 7), step("add", 2), step("times", 3)]) == 6
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn tally(xs) above(n) = count(xs) { it > n }
+
+shelves = [[3, 4, 5], [10, 2, 3], [6, 6]]
+test tally([3, 4, 5]) above(3) == 2
+test map(shelves, tally(_) above(3)) == [2, 1, 2]
+test shelves |> map { tally(it) above(5) } == [0, 1, 2]
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn root(n) if n < 10 = n
+fn root(n) = root(sum(digits(n)))
+
+test root(7) == 7
+test root(9875) == 2              # 29, then 11, then 2
+test root(pow(2, 100)) == 7
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+fn a /^ b = (a + b - 1) // b
+
+test 7 /^ 2 == 4
+test 8 /^ 2 == 4
+test 1 + 7 /^ 2 == 5              # starts with /, so it binds like /
+test 20 /^ 3 * 3 == 21            # and groups from the left with *
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn pipeline(fs) = { x => fold(fs) from(x) { acc, f => f(acc) } }
+
+fn double(n) = n * 2
+
+tidy = pipeline([double, { it + 1 }, str])
+test tidy(20) == "41"
+test pipeline([])(5) == 5
+test map([1, 2], pipeline([double, double])) == [4, 8]
+# ANCHOR_END: ex5

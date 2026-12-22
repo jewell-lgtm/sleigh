@@ -1,0 +1,6 @@
+# pairs of neighbours, I thought
+fn pairs(xs) = zip(xs, drop(xs, 1))
+
+north = (0, 1)
+
+fn main() = (pairs([1, 2, 3]), north, neighbors4((0, 0))[0])

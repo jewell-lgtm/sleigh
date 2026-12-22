@@ -1,0 +1,46 @@
+# puzzle: The Tile Orders
+
+example = "12
+36
+97
+5040"
+
+# ANCHOR: shapes
+# every floor of n tiles as (width, height) with width <= height
+fn shapes(n) = [(w, n // w) for w in divisors(n) if w * w <= n]
+
+test shapes(12) == [(1, 12), (2, 6), (3, 4)]
+test shapes(36) == [(1, 36), (2, 18), (3, 12), (4, 9), (6, 6)]
+# ANCHOR_END: shapes
+
+# ANCHOR: part1
+fn part1(input) = ints(input) |> map { len(shapes(it)) } |> sum
+# ANCHOR_END: part1
+
+# ANCHOR: listed
+# edging for every shape of n tiles, the direct way
+fn edging(n) = sum([2 * (w + h) for (w, h) in shapes(n)])
+# ANCHOR_END: listed
+
+# ANCHOR: formula
+fn tau(n) = product([e + 1 for (p, e) in factorize(n)])
+fn sigma(n) = product([(pow(p, e + 1) - 1) // (p - 1) for (p, e) in factorize(n)])
+fn isSquare(n) = sqrt(n) * sqrt(n) == n
+
+fn shapeCount(n) = (tau(n) + 1) // 2
+fn edgingFast(n) = 2 * sigma(n) + if isSquare(n) { 2 * sqrt(n) } else { 0 }
+
+fn part2(input) = ints(input) |> map(edgingFast) |> sum
+
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: formula
+
+# ANCHOR: tests
+test edging(12) == 56 && edging(36) == 194
+test all(1..300) { shapeCount(it) == len(shapes(it)) && edgingFast(it) == edging(it) }
+test main(example) == (39, 39134)
+
+huge = product(1..25)
+test shapeCount(huge) == 170016
+test edgingFast(huge) == 186766546910650390946304000
+# ANCHOR_END: tests

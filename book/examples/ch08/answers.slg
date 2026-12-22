@@ -1,0 +1,137 @@
+# Chapter 8: answers to the exercises
+
+# ANCHOR: ex1
+# the first line is the target, the rest are jammed
+lock = "372
+100
+900
+010
+090
+001"
+
+fn code(word) = chars(word) |> map(int)
+
+# turn one wheel one click, either way
+fn clicks(wheels) = [put(wheels, i, (wheels[i] + d) % 10) for i in 0..<len(wheels) for d in [1, -1]]
+
+fn unlock(text) {
+  codes = lines(text) |> map(code)
+  target = first(codes)
+  jammed = set(codes[1..])
+  bfs([0, 0, 0]) to(target) { [c for c in clicks(it) if c !in jammed] }
+}
+
+test code("372") == [3, 7, 2]
+test clicks([0, 0, 9]) == [[1, 0, 9], [9, 0, 9], [0, 1, 9], [0, 9, 9], [0, 0, 0], [0, 0, 8]]
+test unlock("372") == 8
+test unlock(lock) == 10
+test unlock(lock + "\n009") == ()
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+vault = "#########
+#S.A...b#
+#.#####.#
+#a..B..E#
+#########"
+
+# a state is (position, set of keys held)
+fn keyMoves(g, (p, keys)) {
+  var out = []
+  for q in neighbors4(p) within(g) {
+    ch = g[q]
+    if ch == '#' { continue }
+    if isUpper(ch) && ch !in "SE" && lower(ch) !in keys { continue }
+    out += [(q, if isLower(ch) { keys + #[ch] } else { keys })]
+  }
+  out
+}
+
+fn escape(text) {
+  g = grid(text)
+  exit = locate(g, 'E')
+  bfs((locate(g, 'S'), #[])) to { p, keys => p == exit } { keyMoves(g, it) }
+}
+
+test escape(vault) == 12
+test escape(replace(vault, "a") with(".")) == ()
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+yard = "#########
+#..#....#
+#..#.##.#
+####.#.##
+..#..###.
+..#....#."
+
+fn courtyards(text) {
+  g = grid(text)
+  (rows, cols) = dims(g)
+  onEdge = { (r, c) => r == 0 || c == 0 || r == rows - 1 || c == cols - 1 }
+  regions = components(findAll(g, '.')) { [q for q in neighbors4(it) within(g) if g[q] == '.'] }
+  [region for region in regions if !any(region, onEdge)]
+}
+
+test len(courtyards(yard)) == 2
+test courtyards(yard) |> map(len) |> sort == [1, 4]
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# breadth-first search that stops after `limit` levels, for graphs with no end
+fn within(start, limit, nbrs) {
+  var seen = #[start]
+  var frontier = [start]
+  for d in 1..limit {
+    var next = []
+    for n in frontier {
+      for m in nbrs(n) {
+        if m !in seen {
+          seen += #[m]
+          next += [m]
+        }
+      }
+    }
+    frontier = next
+  }
+  seen
+}
+
+rocks = #[(0, 1), (1, 0), (-1, 1), (2, -1)]
+
+test len(within((0, 0), 0) { neighbors4(it) }) == 1
+test len(within((0, 0), 3) { neighbors4(it) }) == 25                       # open field: a diamond
+test len(within((0, 0), 3) { [q for q in neighbors4(it) if q !in rocks] }) == 13
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+# how many different shortest routes lead to each node
+fn routes(start, nbrs) {
+  var dist = [start: 0]
+  var ways = [start: 1]
+  var frontier = [start]
+  var d = 0
+  while len(frontier) > 0 {
+    d += 1
+    var next = []
+    for n in frontier {
+      for m in nbrs(n) {
+        if m !in dist {
+          dist[m] = d
+          ways[m] = 0
+          next += [m]
+        }
+        if dist[m] == d { ways[m] += ways[n] }
+      }
+    }
+    frontier = next
+  }
+  ways
+}
+
+fn inBox(p) = [(r, c) for (r, c) in neighbors4(p) if r in 0..3 && c in 0..3]
+
+test routes((0, 0), inBox)[(3, 3)] == 20
+test routes((0, 0), inBox)[(0, 3)] == 1
+test routes((0, 0), inBox)[(1, 1)] == 2
+# ANCHOR_END: ex5

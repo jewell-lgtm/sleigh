@@ -1,0 +1,4 @@
+1 5 9
+add 3
+times 2
+cap 20

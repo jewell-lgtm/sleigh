@@ -1,0 +1,67 @@
+# Puzzle: measuring the cordial
+
+# ANCHOR: input
+example = "jugs: 7 4
+want: 5"
+# ANCHOR_END: input
+
+# ANCHOR: parse
+fn parse(text) {
+  [jugs, want] = lines(text)
+  (ints(jugs), first(ints(want)))
+}
+
+test parse(example) == ([7, 4], 5)
+# ANCHOR_END: parse
+
+# ANCHOR: moves
+# pour jug i into jug j until i is empty or j is full
+fn pour(caps, vols, i, j) {
+  amount = min(vols[i], caps[j] - vols[j])
+  put(put(vols, i, vols[i] - amount), j, vols[j] + amount)
+}
+
+# every state one action away: fill a jug, empty a jug, pour one into another
+fn moves(caps, vols) {
+  jugs = 0..<len(caps)
+  fills = [put(vols, i, caps[i]) for i in jugs]
+  empties = [put(vols, i, 0) for i in jugs]
+  pours = [pour(caps, vols, i, j) for i in jugs for j in jugs if i != j]
+  fills + empties + pours
+}
+
+test pour([7, 4], [7, 0], 0, 1) == [3, 4]
+test pour([7, 4], [2, 1], 1, 0) == [3, 0]
+test moves([7, 4], [0, 0]) == [[7, 0], [0, 4], [0, 0], [0, 0], [0, 0], [0, 0]]
+# ANCHOR_END: moves
+
+# ANCHOR: solve
+fn solve(text) {
+  (caps, want) = parse(text)
+  empty = repeat(0, len(caps))
+  bfs(empty) to { want in it } { moves(caps, it) }
+}
+
+test solve(example) == 8
+test solve("jugs: 6 4\nwant: 5") == ()            # even jugs never make an odd amount
+test solve("jugs: 8 5 3\nwant: 4") == 6
+# ANCHOR_END: solve
+
+# ANCHOR: recipe
+fn recipe(text) {
+  (caps, want) = parse(text)
+  path(repeat(0, len(caps))) to { want in it } { moves(caps, it) }
+}
+
+test recipe(example) == [[0, 0], [0, 4], [4, 0], [4, 4], [7, 1], [0, 1], [1, 0], [1, 4], [5, 0]]
+# ANCHOR_END: recipe
+
+# ANCHOR: size
+# the whole state space is small: no more than (7 + 1) * (4 + 1) states can exist
+test "state space" {
+  all = bfs([0, 0]) { moves([7, 4], it) }
+  len(all) == 22 && max(values(all)) == 10
+}
+# ANCHOR_END: size
+
+fn main(input) = solve(input)

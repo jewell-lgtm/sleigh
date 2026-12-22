@@ -1,0 +1,4 @@
+fn main() {
+  arrivals = ["Mo", "Al", "Zed", "Al", "Mo"]
+  list(set(arrivals))
+}

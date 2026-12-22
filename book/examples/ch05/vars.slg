@@ -1,0 +1,134 @@
+# var, assignment and the += family
+
+# ANCHOR: var
+fn melt(length) {
+  var left = length
+  var hours = 0
+  while left > 0 {
+    left = left - sum(digits(left))
+    hours += 1
+  }
+  hours
+}
+
+test melt(100) == 11
+# ANCHOR_END: var
+
+# ANCHOR: novar
+fn lastSeen(xs) {
+  found = "nothing"
+  for x in xs {
+    found = x
+  }
+  found
+}
+
+test lastSeen([1, 2, 3]) == "nothing"
+# ANCHOR_END: novar
+
+# ANCHOR: nearest
+fn nearest() {
+  var n = 1
+  if n == 1 {
+    var n = 10
+    n = 11
+  }
+  n = n + 1
+  n
+}
+
+test nearest() == 2
+# ANCHOR_END: nearest
+
+# ANCHOR: ops
+test "the += family" {
+  var n = 10
+  n -= 3
+  n *= 4
+  n //= 5
+  n %= 3
+  var half = 3
+  half /= 2
+  var text = "ab"
+  text += "c"
+  var seen = #[1]
+  seen += #[2]
+  seen -= #[1]
+  var xs = [1]
+  xs += [2, 3]
+  (n, half, text, seen, xs) == (2, 3 / 2, "abc", #[2], [1, 2, 3])
+}
+# ANCHOR_END: ops
+
+# ANCHOR: global
+var calls = 0
+
+fn quiet() {
+  calls = 99
+  calls
+}
+
+fn counted() {
+  calls += 1
+  calls
+}
+
+test quiet() == 99
+test calls == 0
+test counted() == 1
+test counted() == 2
+test calls == 2
+# ANCHOR_END: global
+
+# ANCHOR: index
+test "indexed assignment" {
+  var tally = ["oak": 2]
+  tally["pine"] = 5
+  tally["oak"] += 1
+  var row = [0, 0, 0]
+  row[1] = 7
+  row[-1] = 9
+  var board = [[0, 0], [0, 0]]
+  board[1][0] = 4
+  board[0][1] += 6
+  var shelves = ["top": [1], "low": []]
+  shelves["low"] += [8]
+  shelves["top"][0] = 2
+  tally == ["oak": 3, "pine": 5] && row == [0, 7, 9] && board == [[0, 6], [4, 0]] && shelves == ["top": [2], "low": [8]]
+}
+# ANCHOR_END: index
+
+# ANCHOR: count
+fn tallyUp(items) {
+  var seen = [:]
+  for item in items {
+    seen[item] = (get(seen, item) or(0)) + 1
+  }
+  seen
+}
+
+test tallyUp(words("oak pine oak fir oak")) == ["fir": 1, "oak": 3, "pine": 1]
+test tallyUp(words("oak pine oak fir oak")) == counts(words("oak pine oak fir oak"))
+# ANCHOR_END: count
+
+# ANCHOR: alias
+test "a copy is a copy" {
+  var live = [1, 2, 3]
+  snapshot = live
+  live[0] = 99
+  push(live, 4)
+  snapshot == [1, 2, 3] && live == [99, 2, 3, 4]
+}
+
+fn withExtra(xs) {
+  var mine = xs
+  push(mine, 0)
+  mine
+}
+
+test "a function cannot change its caller's list" {
+  var parcels = [5, 6]
+  longer = withExtra(parcels)
+  parcels == [5, 6] && longer == [5, 6, 0]
+}
+# ANCHOR_END: alias

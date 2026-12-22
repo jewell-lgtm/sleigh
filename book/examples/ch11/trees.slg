@@ -1,0 +1,48 @@
+# trees as sum types: one overload per constructor
+
+# ANCHOR: expr
+type Expr = Num(int) | Add(Expr, Expr) | Mul(Expr, Expr) | Neg(Expr)
+
+fn value(Num(n)) = n
+fn value(Add(a, b)) = value(a) + value(b)
+fn value(Mul(a, b)) = value(a) * value(b)
+fn value(Neg(a)) = -value(a)
+
+# 2 + 3 * -4
+tree = Add(Num(2), Mul(Num(3), Neg(Num(4))))
+test value(tree) == -10
+# ANCHOR_END: expr
+
+# ANCHOR: show
+fn show(Num(n)) = str(n)
+fn show(Add(a, b)) = "(" + show(a) + " + " + show(b) + ")"
+fn show(Mul(a, b)) = show(a) + " * " + show(b)
+fn show(Neg(a)) = "-" + show(a)
+
+test show(tree) == "(2 + 3 * -4)"
+# ANCHOR_END: show
+
+# ANCHOR: parcel
+# a gift has a weight; a box has the weight of its own cardboard and a list of contents
+type Parcel = Gift(int) | Box(int, list)
+
+fn weight(Gift(w)) = w
+fn weight(Box(card, inside)) = card + sum(map(inside, weight))
+
+fn gifts(Gift(_)) = 1
+fn gifts(Box(_, inside)) = sum(map(inside, gifts))
+
+sack = Box(2, [Gift(5), Box(1, [Gift(3), Gift(4)]), Box(1, [])])
+
+test weight(sack) == 16
+test gifts(sack) == 3
+# ANCHOR_END: parcel
+
+# ANCHOR: collect
+# every box in the tree, outermost first
+fn boxes(Gift(_)) = []
+fn boxes(Box(card, inside)) = [Box(card, inside)] + flatMap(inside, boxes)
+
+test boxes(sack) |> map(weight) == [16, 8, 1]
+test boxes(sack) |> filter { weight(it) <= 8 } |> len == 2
+# ANCHOR_END: collect

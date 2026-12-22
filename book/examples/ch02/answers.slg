@@ -1,0 +1,43 @@
+example = "ada bo cy
+bo dee
+ada cy dee eli
+fay"
+
+fn sessions(input) = input |> lines |> map(words)
+
+# ANCHOR: ex1
+fn onceOnly(input) = sessions(input) |> flatten |> counts |> count { name, n => n == 1 }
+
+test onceOnly(example) == 2
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn allRegulars(input) {
+  tally = sessions(input) |> flatten |> counts
+  [i + 1 for (i, names) in enumerate(sessions(input)) if all(names) { tally[it] > 1 }]
+}
+
+test allRegulars(example) == [1, 2]
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn isRound(bells) = sort(bells) == list(1..len(bells))
+
+test isRound([3, 1, 2, 4])
+test !isRound([1, 2, 2, 4])
+test !isRound([1, 2, 5])
+test isRound([])
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+products = #[a * b for a in 1..9 for b in 1..9]
+
+test len(products) == 36
+test 49 in products && 50 !in products
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn tidy(names) = sortBy(names) { (len(it), it) }
+
+test tidy(["wren", "owl", "robin", "kite", "jay"]) == ["jay", "owl", "kite", "wren", "robin"]
+# ANCHOR_END: ex5

@@ -1,0 +1,60 @@
+# The long way round: the longest route that visits no hut twice
+
+# ANCHOR: input
+example = "lodge-pine: 4
+lodge-tarn: 7
+pine-tarn: 2
+pine-crag: 6
+tarn-crag: 3
+tarn-ford: 5
+crag-ford: 8
+ford-mill: 1"
+# ANCHOR_END: input
+
+# ANCHOR: parse
+fn parse(text) {
+  var trails = [:]
+  for line in lines(text) {
+    match line {
+      case "{a:word}-{b:word}: {km:int}" => {
+        trails[a] = get(trails, a) or([]) + [(b, km)]
+        trails[b] = get(trails, b) or([]) + [(a, km)]
+      }
+    }
+  }
+  trails
+}
+
+test parse(example)["pine"] == [("lodge", 4), ("tarn", 2), ("crag", 6)]
+# ANCHOR_END: parse
+
+# ANCHOR: longest
+fn longest(trails, hut, seen) {
+  var best = 0
+  for (next, km) in trails[hut] {
+    if next !in seen {
+      best = max(best, km + longest(trails, next, seen + #[next]))
+    }
+  }
+  best
+}
+
+fn main(input) = longest(parse(input), "lodge", #["lodge"])
+
+test main(example) == 26
+# ANCHOR_END: longest
+
+# ANCHOR: route
+fn longestRoute(trails, hut, seen) {
+  var best = (0, [hut])
+  for (next, km) in trails[hut] {
+    if next !in seen {
+      (d, route) = longestRoute(trails, next, seen + #[next])
+      best = max(best, (km + d, [hut] + route))
+    }
+  }
+  best
+}
+
+test longestRoute(parse(example), "lodge", #["lodge"]) == (26, ["lodge", "tarn", "ford", "crag", "pine"])
+# ANCHOR_END: route

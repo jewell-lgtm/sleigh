@@ -1,0 +1,9 @@
+push 6
+push 2
+dup
+mul
+swap
+neg
+add
+push 3
+mul

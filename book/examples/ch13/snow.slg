@@ -1,0 +1,46 @@
+# Puzzle: settling snow
+
+# ANCHOR: step
+# every column at least 2 taller than the one to its right sheds one unit onto it, all at once
+fn blow(hs) {
+  n = len(hs)
+  falls = [if i + 1 < n && hs[i] - hs[i + 1] >= 2 { 1 } else { 0 } for i in 0..<n]
+  [hs[i] - falls[i] + (if i > 0 { falls[i - 1] } else { 0 }) for i in 0..<n]
+}
+
+test blow([5, 0, 3, 1]) == [4, 1, 2, 2]
+test blow([4, 1, 2, 2]) == [3, 2, 2, 2]
+test blow([3, 2, 2, 2]) == [3, 2, 2, 2]
+# ANCHOR_END: step
+
+# ANCHOR: settle
+# (rounds in which something moved, the heights once nothing does)
+fn settle(hs) = iterate((0, hs)) { t, now => (t + 1, blow(now)) } |> find { t, now => blow(now) == now }
+
+fn main(input) {
+  (rounds, hs) = settle(ints(input))
+  rounds * max(hs)
+}
+
+test settle([5, 0, 3, 1]) == (2, [3, 2, 2, 2])
+test settle([1, 1, 2]) == (0, [1, 1, 2])
+test main("9 0 0 4 0 0") == 20
+# ANCHOR_END: settle
+
+# ANCHOR: loop
+# with a loop, each state is stepped once, not twice
+fn settleLoop(start) {
+  var hs = start
+  var rounds = 0
+  while true {
+    next = blow(hs)
+    if next == hs { break }
+    hs = next
+    rounds += 1
+  }
+  (rounds, hs)
+}
+
+test settleLoop([5, 0, 3, 1]) == (2, [3, 2, 2, 2])
+test settleLoop([9, 0, 0, 4, 0, 0]) == settle([9, 0, 0, 4, 0, 0])
+# ANCHOR_END: loop

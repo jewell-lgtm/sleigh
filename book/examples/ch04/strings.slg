@@ -1,0 +1,68 @@
+# string patterns: a string with {captures} in pattern position
+
+# ANCHOR: first
+fn reading(line) = match line {
+  case "temp {t:int}" => t
+  case "wind {speed:int} from {dir:word}" => speed
+  case "calm" => 0
+}
+
+test reading("temp -12") == -12
+test reading("wind 40 from north") == 40
+test reading("calm") == 0
+# ANCHOR_END: first
+
+# ANCHOR: kinds
+test (match "bay 7" { case "bay {n:int}" => n }) == 7
+test (match "grade B" { case "grade {g:char}" => g }) == 'B'
+test (match "to north_gate now" { case "to {place:word} now" => place }) == "north_gate"
+test (match "say: hello, all" { case "say: {msg:str}" => msg }) == "hello, all"
+test (match "note: " { case "note: {msg:str}" => msg }) == ""
+# ANCHOR_END: kinds
+
+# ANCHOR: bare
+fn pair(line) = match line {
+  case "{a} -> {b}" => (a, b)
+}
+
+test pair("12 -> 40") == (12, 40)
+test pair("hut -> 40") == ("hut", 40)
+test pair("007 -> x") == (7, "x")
+# ANCHOR_END: bare
+
+# ANCHOR: regex
+fn tag(code) = match code {
+  case "{[A-Z]+}{\d+}": shelf, slot => (shelf, slot)
+  case "{name:[a-z]+}-{n:\d+}" => (name, n)
+}
+
+test tag("AB12") == ("AB", 12)
+test tag("crate-9") == ("crate", 9)
+# ANCHOR_END: regex
+
+# ANCHOR: alts
+fn turn(step) = match step {
+  case "L{n}" | "left {n}" => -n
+  case "R{n}" | "right {n}" if n <= 180 => n
+  case _ => 0
+}
+
+test ["L90", "left 45", "R10", "right 270", "hover"] |> map(turn) == [-90, -45, 10, 0, 0]
+# ANCHOR_END: alts
+
+# ANCHOR: order
+fn greedy(line) = match line {
+  case "{item} x{n:int}" => (item, n)
+}
+
+test greedy("red box x3") == ("red box", 3)
+test greedy("box x2 x3") == ("box x2", 3)
+# ANCHOR_END: order
+
+# ANCHOR: params
+fn fuel("burn {n:int}") = n
+fn fuel("coast") = 0
+fn fuel("refill {n:int}") = -n
+
+test ["burn 5", "coast", "refill 2", "burn 1"] |> map(fuel) |> sum == 4
+# ANCHOR_END: params

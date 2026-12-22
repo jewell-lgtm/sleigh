@@ -1,0 +1,91 @@
+# Puzzle: punched tape
+
+example = "??-o? 1,2
+?o??-??? 2,1
+o?o?o 1,1,1
+????????? 2,3
+-?-?- 1"
+
+# ANCHOR: parse
+fn parse(line) {
+  [tape, sizes] = words(line)
+  (tape, ints(sizes))
+}
+
+test parse("??-o? 1,2") == ("??-o?", [1, 2])
+# ANCHOR_END: parse
+
+# ANCHOR: brute
+# every way to fill in the '?'s, and the run lengths of a filled tape: for checking only
+fn fillings("") = [""]
+fn fillings(tape) {
+  heads = if tape[0] == '?' { ["o", "-"] } else { [str(tape[0])] }
+  [h + more for h in heads for more in fillings(tape[1..])]
+}
+fn runs(tape) = split(tape, "-") |> map(len) |> filter { it > 0 }
+
+fn slow(tape, sizes) = count(fillings(tape)) { runs(it) == sizes }
+
+test runs("oo--o-ooo") == [2, 1, 3]
+test slow("??-o?", [1, 2]) == 2
+# ANCHOR_END: brute
+
+# ANCHOR: top
+# ways to fill this stretch of tape so that its runs of holes are exactly these sizes
+memo fn ways("", sizes) = if sizes == [] { 1 } else { 0 }
+memo fn ways(tape, sizes) {
+  blank = if tape[0] != 'o' { ways(tape[1..], sizes) } else { 0 }
+  hole = if tape[0] != '-' && startsRun(tape, sizes) {
+    ways(tape[sizes[0] + 1..], sizes[1..])
+  } else { 0 }
+  blank + hole
+}
+
+# can a run of sizes[0] holes begin right here, followed by a blank or the end of the tape?
+fn startsRun(tape, []) = false
+fn startsRun(tape, [n, ...more]) =
+  len(tape) >= n && '-' !in take(tape, n) && (len(tape) == n || tape[n] != 'o')
+
+fn main(input) = lines(input) |> map(parse) |> map { tape, sizes => ways(tape, sizes) } |> sum
+
+test ways("??-o?", [1, 2]) == 2
+test lines(example) |> map(parse) |> map { tape, sizes => ways(tape, sizes) } == [2, 7, 1, 10, 2]
+test main(example) == 22
+# ANCHOR_END: top
+
+# ANCHOR: check
+test lines(example) |> map(parse) |> all { tape, sizes => ways(tape, sizes) == slow(tape, sizes) }
+# ANCHOR_END: check
+
+# ANCHOR: up
+# read the tape left to right. a state is (runs finished, length of the run in progress);
+# the map says how many fillings of the tape so far are in each state
+fn feed(states, ch, sizes) = tally(
+  [((k, run + 1), n) for ((k, run), n) in states
+     if ch != '-' && k < len(sizes) && run < sizes[k]] +
+  [((k, 0), n) for ((k, run), n) in states
+     if ch != 'o' && run == 0] +
+  [((k + 1, 0), n) for ((k, run), n) in states
+     if ch != 'o' && run > 0 && run == sizes[k]]
+)
+
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+
+# a blank on the end closes any last run, so only one final state counts
+fn waysUp(tape, sizes) {
+  end = fold(tape + "-") from([(0, 0): 1]) { states, ch => feed(states, ch, sizes) }
+  get(end, (len(sizes), 0)) or(0)
+}
+
+fn mainUp(input) = lines(input) |> map(parse) |> map { tape, sizes => waysUp(tape, sizes) } |> sum
+
+test feed([(0, 0): 1], '?', [1, 2]) == [(0, 0): 1, (0, 1): 1]
+test waysUp("??-o?", [1, 2]) == 2
+test mainUp(example) == 22
+# ANCHOR_END: up
+
+# ANCHOR: long
+long = join(repeat("?", 60))
+test ways(long, [3, 1, 4, 1, 5, 9, 2, 6]) == waysUp(long, [3, 1, 4, 1, 5, 9, 2, 6])
+test waysUp(long, [3, 1, 4, 1, 5, 9, 2, 6]) == 5852925
+# ANCHOR_END: long

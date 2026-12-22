@@ -1,0 +1,104 @@
+# Chapter 12 answers
+
+# ANCHOR: ex1
+# fewest coins that make the amount, each kind of coin usable any number of times; () if impossible
+fn fewest(amount, coins) {
+  var need = [0: 0]
+  for a in 1..amount {
+    options = [need[a - c] + 1 for c in coins if (a - c) in need]
+    if options != [] { need[a] = min(options) }
+  }
+  get(need, amount) or(())
+}
+
+test fewest(11, [1, 5, 6, 9]) == 2          # 5 + 6, where greedy takes 9 + 1 + 1
+test fewest(7, [2, 4]) == ()
+test fewest(0, [3]) == 0
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+field = "1352
+4#16
+213#
+5241"
+
+# cheapest cost to reach each cell, and the cell it was reached from
+fn costsTo(g) {
+  var cost = [(0, 0): int(g[(0, 0)])]
+  var via = [:]
+  for (p, ch) in g {
+    prev = [(cost[q], q) for q in [p + north, p + west] if q in cost]
+    if ch != '#' && prev != [] {
+      (c, q) = min(prev)
+      cost[p] = c + int(ch)
+      via[p] = q
+    }
+  }
+  (cost, via)
+}
+
+fn route(g) {
+  goal = dims(g) - (1, 1)
+  (cost, via) = costsTo(g)
+  var at = goal
+  var steps = [goal]
+  while at in via {
+    at = via[at]
+    steps = [at] + steps
+  }
+  (cost[goal], steps)
+}
+
+test route(grid(field)) == (15, [(0, 0), (1, 0), (2, 0), (2, 1), (3, 1), (3, 2), (3, 3)])
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# length of the longest strictly rising subsequence.
+# best[i] is the longest one that ends exactly at xs[i]
+fn rising(xs) {
+  var best = []
+  for (i, x) in enumerate(xs) {
+    push(best, 1 + max([0] + [best[j] for j in 0..<i if xs[j] < x]))
+  }
+  max([0] + best)
+}
+
+test rising([3, 1, 4, 1, 5, 9, 2, 6]) == 4      # 3 4 5 9, or 1 4 5 6
+test rising([5, 4, 3]) == 1
+test rising([]) == 0
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# (best joy, names of the toys bought)
+memo fn buy([], left) = (0, [])
+memo fn buy([(name, cost, j), ...rest], left) {
+  without = buy(rest, left)
+  if cost > left { return without }
+  (got, names) = buy(rest, left - cost)
+  max(without, (got + j, [name] + names))
+}
+
+toys = [("whistle", 3, 4), ("yoyo", 4, 5), ("marbles", 2, 3), ("kite", 5, 8), ("orange", 1, 1)]
+
+test buy(toys, 10) == (15, ["whistle", "marbles", "kite"])
+test buy(toys, 0) == (0, [])
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+# peals of n strokes where no bell sounds twice running and the last bell differs from the first.
+# the first bell never changes, but the ending depends on it, so it joins the state
+fn strike(states, bells) = tally([((head, b), n) for ((head, last), n) in states for b in bells if b != last])
+
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+
+fn rounds(n, bells) {
+  start = [(b, b): 1 for b in bells]
+  end = iterate(start) { strike(it, bells) } |> nth(n - 1)
+  sum([k for ((head, last), k) in end if head != last])
+}
+
+test rounds(2, "abc") == 6
+test rounds(3, "abc") == 6
+test rounds(4, "abc") == 18
+test rounds(30, "abc") == 1073741826
+# ANCHOR_END: ex5

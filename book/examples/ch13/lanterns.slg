@@ -1,0 +1,54 @@
+# Puzzle: the lantern ring
+
+example = "##.#...#....."
+
+# ANCHOR: step
+fn lit(ch) = if ch == '#' { 1 } else { 0 }
+
+# what a lantern does next, given itself and how many of its two neighbours are lit
+fn glow('#', 1) = '#'
+fn glow('.', 1) = '#'
+fn glow('.', 2) = '#'
+fn glow(ch, near) = '.'
+
+# the whole ring one minute later. index -1 is the last lantern, so only the right needs wrapping
+fn minute(ring) {
+  n = len(ring)
+  join([glow(ring[i], lit(ring[i - 1]) + lit(ring[(i + 1) % n])) for i in 0..<n])
+}
+
+test minute(example) == "###.#.#.#...#"
+test minute(minute(example)) == "..##.#.#.#.##"
+# ANCHOR_END: step
+
+# ANCHOR: part1
+fn shining(ring) = count(ring) { it == '#' }
+
+fn part1(input, minutes) = iterate(input, minute) |> nth(minutes) |> shining
+
+test part1(example, 0) == 4
+test part1(example, 3) == 10
+test part1(example, 1e12) == 3
+# ANCHOR_END: part1
+
+# ANCHOR: cycle
+test cycle(iterate(example, minute)) == (5, 14)
+# ANCHOR_END: cycle
+
+# ANCHOR: part2
+# lantern-minutes burned over the first `minutes` minutes
+fn part2(input, minutes) {
+  (lead, period) = cycle(iterate(input, minute))
+  burn = iterate(input, minute) |> take(lead + period) |> map(shining)
+  if minutes <= lead { return sum(take(burn, minutes)) }
+  loop = drop(burn, lead)
+  (laps, extra) = ((minutes - lead) // period, (minutes - lead) % period)
+  sum(take(burn, lead)) + laps * sum(loop) + sum(take(loop, extra))
+}
+
+test part2(example, 3) == 4 + 7 + 7
+test part2(example, 100) == sum(iterate(example, minute) |> take(100) |> map(shining))
+test part2(example, 1e12) == 6571428571436
+# ANCHOR_END: part2
+
+fn main(input) = (part1(input, 1e12), part2(input, 1e12))

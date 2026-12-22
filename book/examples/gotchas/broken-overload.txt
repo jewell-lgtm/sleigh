@@ -1,0 +1,5 @@
+fn fizz(n) if n % 3 == 0 = "fizz"
+fn fizz(n) if n % 15 == 0 = "fizzbuzz"
+fn fizz(n) = str(n)
+
+test fizz(15) == "fizzbuzz"

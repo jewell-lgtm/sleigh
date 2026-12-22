@@ -1,0 +1,49 @@
+# matrices, fast powers and linear recurrences
+
+# ANCHOR: matmul
+# a matrix is a list of rows
+fn matmul(a, b) = [[sum([a[i][k] * b[k][j] for k in 0..<len(b)]) for j in 0..<len(b[0])] for i in 0..<len(a)]
+
+fn identity(n) = [[if i == j { 1 } else { 0 } for j in 0..<n] for i in 0..<n]
+
+# matrix times column vector, the vector as a plain list
+fn apply(a, v) = [sum([x * y for (x, y) in zip(row, v)]) for row in a]
+
+test matmul([[1, 2], [3, 4]], [[0, 1], [1, 0]]) == [[2, 1], [4, 3]]
+test matmul([[1, 2], [3, 4]], identity(2)) == [[1, 2], [3, 4]]
+test apply([[1, 2], [3, 4]], [10, 1]) == [12, 34]
+# ANCHOR_END: matmul
+
+# ANCHOR: power
+# x combined with itself n times, for any associative `mul` with do-nothing element `unit`
+fn power(x, 0, unit, mul) = unit
+fn power(x, n, unit, mul) {
+  half = power(x, n // 2, unit, mul)
+  twice = mul(half, half)
+  if n % 2 == 0 { twice } else { mul(twice, x) }
+}
+
+fn matpow(a, n) = power(a, n, identity(len(a)), matmul)
+
+test power(3, 13, 1) { a, b => a * b } == pow(3, 13)
+test matpow([[1, 1], [0, 1]], 1000) == [[1, 1000], [0, 1]]
+# ANCHOR_END: power
+
+# ANCHOR: fib
+# (f(n+1), f(n)) = [[1, 1], [1, 0]] * (f(n), f(n-1))
+fn fib(n) = matpow([[1, 1], [1, 0]], n)[0][1]
+
+test [fib(i) for i in 0..10] == [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+test fib(150) == 9969216677189303386214405760200
+test len(digits(fib(10_000))) == 2090
+# ANCHOR_END: fib
+
+# ANCHOR: mod
+fn matmulMod(a, b, m) = [[x % m for x in row] for row in matmul(a, b)]
+fn matpowMod(a, n, m) = power(a, n, identity(len(a))) { x, y => matmulMod(x, y, m) }
+
+fn fibMod(n, m) = matpowMod([[1, 1], [1, 0]], n, m)[0][1]
+
+test fibMod(150, 1_000_000_007) == fib(150) % 1_000_000_007
+test fibMod(pow(10, 18), 1_000_000_007) == 209783453
+# ANCHOR_END: mod

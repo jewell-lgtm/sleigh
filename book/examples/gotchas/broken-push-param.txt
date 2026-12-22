@@ -1,0 +1,8 @@
+fn add(xs, x) {
+  push(xs, x)
+}
+fn main() {
+  var xs = [1, 2]
+  add(xs, 3)
+  xs
+}

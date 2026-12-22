@@ -1,0 +1,4 @@
+fn main() {
+  xs = [10, 20, 30]
+  sum([xs[i] for i in 0..len(xs)])
+}

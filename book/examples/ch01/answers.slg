@@ -1,0 +1,39 @@
+example = "3 4 5
+10 2 3
+6 6
+1 1 9 2"
+
+fn balanced(jars) = max(jars) <= sum(jars) - max(jars)
+
+# ANCHOR: ex1
+fn unbalanced(input) = input
+  |> lines
+  |> map(ints)
+  |> count { !balanced(it) }
+
+test unbalanced(example) == 2
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn heaviestShelf(input) = input
+  |> lines
+  |> map(ints)
+  |> map(sum)
+  |> max
+
+test heaviestShelf(example) == 15
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn steady(jars) = max(jars) - min(jars) <= 2
+
+fn steadyJars(input) = input
+  |> lines
+  |> map(ints)
+  |> filter(steady)
+  |> map(len)
+  |> sum
+
+test steady([3, 4, 5]) && !steady([1, 1, 9, 2])
+test steadyJars(example) == 5
+# ANCHOR_END: ex3

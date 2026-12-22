@@ -1,0 +1,47 @@
+# patterns outside match
+
+type Parcel = Letter
+            | Box(int, int, int)
+            | Tube(int, int)
+
+# ANCHOR: bind
+test "binding with a pattern" {
+  (row, col) = (3, 8)
+  [lo, hi] = sort([40, 7])
+  (name, (x, _)) = ("hut", (5, 9))
+  Box(w, h, _) = Box(2, 3, 9)
+  [head, ...tail] = words("pine oak fir")
+  (row, col, lo, hi, name, x) == (3, 8, 7, 40, "hut", 5) && (w, h, head, tail) == (2, 3, "pine", ["oak", "fir"])
+}
+# ANCHOR_END: bind
+
+# ANCHOR: loops
+stock = ["nails": 40, "glue": 3, "paint": 12]
+
+test [name for (name, n) in stock if n < 20] == ["glue", "paint"]
+test [w * h for Box(w, h, _) in [Box(2, 3, 9), Box(4, 5, 9)]] == [6, 20]
+test [i for (i, c) in enumerate("a.b..") if c == '.'] == [1, 3, 4]
+# ANCHOR_END: loops
+
+# ANCHOR: skip
+test [r for Tube(r, _) in [Letter, Tube(2, 9), Box(1, 1, 1), Tube(5, 9)]] == [2, 5]
+test [a + b for [a, b] in [[1, 2], [3], [4, 5, 6], [7, 8]]] == [3, 15]
+# ANCHOR_END: skip
+
+# ANCHOR: params
+fn span((lo, hi)) = hi - lo + 1
+fn second([_, x, ...rest]) = x
+fn girth(Box(w, h, _)) = 2 * (w + h)
+fn girth(Tube(r, _)) = 6 * r
+
+test span((3, 7)) == 5
+test second("a b c" |> words) == "b"
+test girth(Tube(2, 30)) == 12
+# ANCHOR_END: params
+
+# ANCHOR: lambdas
+moves = [("north", 3), ("east", 2), ("north", 1)]
+
+test moves |> filter { dir, n => dir == "north" } |> map { dir, n => n } |> sum == 4
+test [((0, 0), (3, 4)), ((1, 1), (2, 5))] |> map { (r1, c1), (r2, c2) => (r2 - r1) * (c2 - c1) } == [12, 4]
+# ANCHOR_END: lambdas

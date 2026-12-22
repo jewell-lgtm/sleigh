@@ -1,0 +1,90 @@
+fn double(n) = n * 2
+fn wrap(n) mod(m) = ((n % m) + m) % m
+xs = [1, 2, 3]
+
+# ANCHOR: named
+# a function's name is a value: pass it, store it, call it later
+test map(xs, double) == [2, 4, 6]
+test map(["12", "7"], int) == [12, 7]
+
+f = double
+test f(5) == 10
+
+ops = ["twice": double, "minus": { 0 - it }]
+test ops["minus"](4) == -4
+# ANCHOR_END: named
+
+# ANCHOR: blocks
+# a block in braces is an anonymous function; it is the parameter
+test map(xs, { it * it }) == [1, 4, 9]
+
+# after a call, the block moves outside the brackets
+test map(xs) { it * it } == [1, 4, 9]
+test xs |> map { it * it } |> filter { it > 1 } == [4, 9]
+
+# name the parameters before =>
+test map(xs) { n => n * n } == [1, 4, 9]
+test fold(xs) from(0) { total, n => total + n } == 6
+# ANCHOR_END: blocks
+
+# ANCHOR: multiline
+# a block may run over several lines; the last expression is its value
+test map(xs) { n =>
+  square = n * n
+  square + 1
+} == [2, 5, 10]
+# ANCHOR_END: multiline
+
+# ANCHOR: placeholder
+# _ in an argument makes that argument a function of _
+test map(xs, _ * 10) == [10, 20, 30]
+test filter(xs, _ > 1) == [2, 3]
+test map(xs, 10 - _) == [9, 8, 7]
+
+# _ as a whole argument makes the call a function of what is missing
+test map(xs, pow(2, _)) == [2, 4, 8]
+test map(xs, pow(_, 2)) == [1, 4, 9]
+test map([-3, 4, 12], wrap(_) mod(5)) == [2, 4, 2]
+
+# each further _ is a further parameter
+test reduce(xs, _ + _) == 6
+test fold(xs) from(0, _ + _) == 6
+test zip([1, 2], [10, 20]) |> map(_ * _) == [10, 40]
+# ANCHOR_END: placeholder
+
+# ANCHOR: spread
+pairs = [(1, "elf"), (2, "sled")]
+
+# one tuple arriving at a two-parameter block is spread across them
+test map(pairs) { n, name => name * n } == ["elf", "sledsled"]
+# with it, you get the tuple whole
+test map(pairs) { it[0] } == [1, 2]
+# so zip, enumerate and maps all read naturally
+test zip([1, 2], [10, 20]) |> map { a, b => a * b } == [10, 40]
+test enumerate("ab") |> map { i, c => str(i) + c } == ["0a", "1b"]
+test ["a": 1, "b": 5] |> filter { key, n => n > 2 } == [("b", 5)]
+# a list spreads too
+test windows([1, 4, 9], 2) |> map { a, b => b - a } == [3, 5]
+# ANCHOR_END: spread
+
+# ANCHOR: own
+# your own functions take trailing blocks too: the block is the last argument
+fn applyTwice(x, f) = f(f(x))
+
+test applyTwice(3, double) == 12
+test applyTwice(3) { it + 100 } == 203
+# ANCHOR_END: own
+
+# ANCHOR: closures
+# a block remembers the names in scope where it was written
+fn adder(n) = { it + n }
+fn compose(f, g) = { g(f(it)) }
+
+addTen = adder(10)
+test addTen(5) == 15
+test map(xs, adder(100)) == [101, 102, 103]
+
+doubleThenAddTen = compose(double, addTen)
+test doubleThenAddTen(4) == 18
+test adder(1)(1) == 2
+# ANCHOR_END: closures

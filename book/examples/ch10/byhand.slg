@@ -1,0 +1,79 @@
+# Dijkstra's algorithm written out with a heap
+
+roads = [
+  "depot": [("mill", 9), ("farm", 2)],
+  "farm": [("inn", 3), ("quay", 8)],
+  "inn": [("mill", 1), ("quay", 4)],
+  "mill": [("quay", 6)],
+  "quay": [],
+]
+
+# ANCHOR: heap
+test "a heap of (cost, node) pops the cheapest" {
+  var queue = heap()
+  push(queue, (9, "mill"))
+  push(queue, (2, "farm"))
+  push(queue, (9, "inn"))
+  a = pop(queue)
+  b = pop(queue)
+  (a, b, len(queue)) == ((2, "farm"), (9, "inn"), 1)
+}
+# ANCHOR_END: heap
+
+# ANCHOR: dijkstra
+var stale = 0
+
+fn cheapest(start, edges) {
+  var dist = [start: 0]
+  var done = #[]
+  var queue = heap([(0, start)])
+  while len(queue) > 0 {
+    (d, n) = pop(queue)
+    if n in done {
+      stale += 1
+      continue
+    }
+    done += #[n]
+    for (m, w) in edges(n) {
+      nd = d + w
+      if m !in dist || nd < dist[m] {
+        dist[m] = nd
+        push(queue, (nd, m))
+      }
+    }
+  }
+  dist
+}
+
+test cheapest("depot") { roads[it] } == ["depot": 0, "farm": 2, "inn": 5, "mill": 6, "quay": 9]
+test stale == 2
+# ANCHOR_END: dijkstra
+
+# ANCHOR: nodone
+fn cheapest2(start, edges) {
+  var dist = [start: 0]
+  var queue = heap([(0, start)])
+  while len(queue) > 0 {
+    (d, n) = pop(queue)
+    if d > dist[n] { continue }
+    for (m, w) in edges(n) {
+      nd = d + w
+      if m !in dist || nd < dist[m] {
+        dist[m] = nd
+        push(queue, (nd, m))
+      }
+    }
+  }
+  dist
+}
+
+test cheapest2("depot") { roads[it] } == cheapest("depot") { roads[it] }
+# ANCHOR_END: nodone
+
+# ANCHOR: builtin
+test dijkstra("depot") { roads[it] } == ["depot": 0, "farm": 2, "inn": 5, "mill": 6, "quay": 9]
+test dijkstra("depot") to("quay") { roads[it] } == 9
+test dijkstra("quay") to("depot") { roads[it] } == ()
+test dijkstra("depot") to { startsWith(it, "m") } { roads[it] } == 6
+test cheapestPath("depot") to("quay") { roads[it] } == (9, ["depot", "farm", "inn", "quay"])
+# ANCHOR_END: builtin

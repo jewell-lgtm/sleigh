@@ -1,0 +1,2 @@
+fn Double(n) = n * 2
+fn main() = Double(4)

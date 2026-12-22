@@ -1,0 +1,52 @@
+# one-dimensional DP, top-down and bottom-up
+
+# ANCHOR: stalls_top
+# takings of a row of market stalls; no two stalls you pick may be next to each other
+memo fn best([]) = 0
+memo fn best([x]) = x
+memo fn best([x, y, ...rest]) = max(best([y] + rest), x + best(rest))
+
+test best([6, 7, 1, 3, 8, 2, 4]) == 19     # 6 + 1 + 8 + 4
+test best([5, 9, 5]) == 10
+# ANCHOR_END: stalls_top
+
+# ANCHOR: stalls_up
+# (best if the last stall seen is left free, best overall) carried along the row
+fn bestUp(xs) = fold(xs) from((0, 0)) { (skip, any), x => (any, max(any, skip + x)) }[1]
+
+test bestUp([6, 7, 1, 3, 8, 2, 4]) == 19
+test bestUp([5, 9, 5]) == 10
+test bestUp(list(1..1000)) == 250500
+# ANCHOR_END: stalls_up
+
+# ANCHOR: scan
+# the same fold, keeping every step: the best for each prefix of the row
+test scan([6, 7, 1, 3]) from((0, 0)) { (skip, any), x => (any, max(any, skip + x)) }
+  |> map { it[1] } == [0, 6, 7, 7, 10]
+# ANCHOR_END: scan
+
+# ANCHOR: climb_top
+# a ladder of n rungs, climbed 1, 2 or 3 rungs at a time; some rungs are broken
+memo fn climbs(0, broken) = 1
+memo fn climbs(n, broken) if n < 0 || n in broken = 0
+memo fn climbs(n, broken) = climbs(n - 1, broken) + climbs(n - 2, broken) + climbs(n - 3, broken)
+
+test climbs(4, #[]) == 7
+test climbs(4, #[2]) == 3                  # 1+3, 3+1, 1+2+1
+test climbs(30, #[7, 8, 20]) == 2045304
+# ANCHOR_END: climb_top
+
+# ANCHOR: climb_up
+fn climbsUp(n, broken) {
+  var ways = [1]                           # ways[k]: ways to stand on rung k
+  for k in 1..n {
+    reach = if k in broken { 0 } else { sum([ways[k - s] for s in 1..3 if s <= k]) }
+    push(ways, reach)
+  }
+  ways[n]
+}
+
+test climbsUp(4, #[]) == 7
+test climbsUp(4, #[2]) == 3
+test climbsUp(30, #[7, 8, 20]) == climbs(30, #[7, 8, 20])
+# ANCHOR_END: climb_up

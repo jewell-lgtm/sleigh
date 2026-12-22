@@ -1,0 +1,55 @@
+# a recursive-descent parser for nested crates: "(3 (1 2) () 4)"
+
+# ANCHOR: type
+type Item = Toy(int) | Crate(list)
+# ANCHOR_END: type
+
+# ANCHOR: tokens
+fn tokens(text) = matches(text, "\(|\)|\d+")
+
+test tokens("(3 (12 2) ())") == ["(", 3, "(", 12, 2, ")", "(", ")", ")"]
+# ANCHOR_END: tokens
+
+# ANCHOR: parser
+# Each function reads one thing starting at toks[at]
+# and returns (what it read, the position just after it).
+
+fn item(toks, at) = if toks[at] == "(" { crate(toks, at + 1) } else { (Toy(toks[at]), at + 1) }
+
+fn crate(toks, start) {
+  var inside = []
+  var at = start
+  while toks[at] != ")" {
+    (thing, next) = item(toks, at)
+    push(inside, thing)
+    at = next
+  }
+  (Crate(inside), at + 1)
+}
+
+fn parse(text) {
+  toks = tokens(text)
+  (thing, end) = item(toks, 0)
+  if end != len(toks) { return () }
+  thing
+}
+# ANCHOR_END: parser
+
+# ANCHOR: tests
+test parse("7") == Toy(7)
+test parse("()") == Crate([])
+test parse("(3 (1 2) () 4)") == Crate([Toy(3), Crate([Toy(1), Toy(2)]), Crate([]), Toy(4)])
+test parse("(1) 2") == ()
+# ANCHOR_END: tests
+
+# ANCHOR: use
+fn weight(Toy(w)) = w
+fn weight(Crate(things)) = 1 + (things |> map(weight) |> sum)
+
+fn depth(Toy(_)) = 0
+fn depth(Crate(things)) = 1 + max([0] + map(things, depth))
+
+test weight(parse("(3 (1 2) () 4)")) == 13
+test depth(parse("(3 (1 2) () 4)")) == 2
+test depth(parse("((((5))))")) == 4
+# ANCHOR_END: use

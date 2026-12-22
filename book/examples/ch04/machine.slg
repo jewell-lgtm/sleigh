@@ -1,0 +1,79 @@
+# The tally engine: a stack machine as a sum type plus one overloaded operator
+
+# ANCHOR: type
+type Op = Push(int) | Add | Mul | Neg | Dup | Swap | Drop
+# ANCHOR_END: type
+
+# ANCHOR: parse
+fn parse(text) = text |> lines |> map(match {
+  case "push {n:int}" => Push(n)
+  case "add"          => Add
+  case "mul"          => Mul
+  case "neg"          => Neg
+  case "dup"          => Dup
+  case "swap"         => Swap
+  case "drop"         => Drop
+})
+# ANCHOR_END: parse
+
+example = "push 6
+push 2
+dup
+mul
+swap
+neg
+add
+push 3
+mul"
+
+# ANCHOR: parsetest
+test parse("push -4\ndup\nadd") == [Push(-4), Dup, Add]
+test len(parse(example)) == 9
+# ANCHOR_END: parsetest
+
+# ANCHOR: step
+# the stack is a list with its top at the front
+fn stack >> Push(n)           = [n] + stack
+fn [a, b, ...rest] >> Add     = [a + b] + rest
+fn [a, b, ...rest] >> Mul     = [a * b] + rest
+fn [a, ...rest] >> Neg        = [-a] + rest
+fn [a, ...rest] >> Dup        = [a, a] + rest
+fn [a, b, ...rest] >> Swap    = [b, a] + rest
+fn [a, ...rest] >> Drop       = rest
+fn stack >> jammed            = stack
+# ANCHOR_END: step
+
+# ANCHOR: steptest
+test [] >> Push(6) >> Push(2) == [2, 6]
+test [2, 6] >> Dup >> Mul == [4, 6]
+test [4, 6] >> Swap >> Neg == [-6, 4]
+test [5] >> Add == [5]
+test [] >> Drop == []
+# ANCHOR_END: steptest
+
+# ANCHOR: run
+fn run(ops) = fold(ops) from([]) { stack, op => stack >> op }
+
+fn top([]) = 0
+fn top([a, ...rest]) = a
+
+fn part1(input) = input |> parse |> run |> top
+
+test part1(example) == -6
+# ANCHOR_END: run
+
+# ANCHOR: part2
+fn without(xs, i) = take(xs, i) + drop(xs, i + 1)
+
+fn part2(input) {
+  ops = parse(input)
+  [top(run(without(ops, i))) for i in 0..<len(ops)] |> max
+}
+
+test without([10, 20, 30], 1) == [10, 30]
+test part2(example) == 30
+# ANCHOR_END: part2
+
+# ANCHOR: main
+fn main(input) = (part1(input), part2(input))
+# ANCHOR_END: main

@@ -1,0 +1,100 @@
+# Chapter 5: answers to the exercises
+
+# ANCHOR: ex1
+fn longestClimb(xs) {
+  var best = 0
+  var run = 0
+  var prev = ()
+  for x in xs {
+    run = if prev != () && x > prev { run + 1 } else { 1 }
+    best = max(best, run)
+    prev = x
+  }
+  best
+}
+
+fn longestClimbFold(xs) {
+  (best, _, _) = fold(xs) from((0, 0, ())) { (best, run, prev), x =>
+    now = if prev != () && x > prev { run + 1 } else { 1 }
+    (max(best, now), now, x)
+  }
+  best
+}
+
+test longestClimb([3, 4, 9, 2, 5, 6, 8, 8, 1]) == 4
+test longestClimb([]) == 0
+test longestClimbFold([3, 4, 9, 2, 5, 6, 8, 8, 1]) == 4
+test longestClimbFold([]) == 0
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn edit(commands) {
+  var text = []
+  var undone = []
+  for line in lines(commands) {
+    match line {
+      case "add {w:word}" => {
+        push(text, w)
+        undone = []
+      }
+      case "undo" => {
+        if len(text) > 0 { push(undone, pop(text)) }
+      }
+      case "redo" => {
+        if len(undone) > 0 { push(text, pop(undone)) }
+      }
+    }
+  }
+  join(text, " ")
+}
+
+test edit("add snow\nadd falls\nundo\nadd drifts\nredo\nadd high\nundo\nundo\nredo") == "snow drifts"
+test edit("undo\nredo") == ""
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn benchesNeeded(jobs) {
+  var busy = heap()
+  var peak = 0
+  for (start, minutes) in sort(jobs) {
+    while len(busy) > 0 && first(busy) <= start {
+      pop(busy)
+    }
+    push(busy, start + minutes)
+    peak = max(peak, len(busy))
+  }
+  peak
+}
+
+test benchesNeeded([(0, 10), (5, 10), (10, 3), (12, 9), (14, 2), (40, 1)]) == 3
+test benchesNeeded([]) == 0
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+fn limiter(n) {
+  var left = n
+  {
+    if left > 0 {
+      left -= 1
+      true
+    } else {
+      false
+    }
+  }
+}
+
+test "limiter" {
+  ok = limiter(2)
+  other = limiter(1)
+  [ok(), ok(), ok(), other(), ok()] == [true, true, false, true, false]
+}
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+fn lastElf(n) = iterate(list(1..n)) { ring => drop(ring, 2) + [ring[0]] }
+  |> find { len(it) == 1 }
+  |> first
+
+test lastElf(5) == 3
+test lastElf(41) == 19
+# ANCHOR_END: ex5

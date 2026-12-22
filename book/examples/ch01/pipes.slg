@@ -1,0 +1,35 @@
+# ANCHOR: same
+shelf = "10 2 3"
+
+# the same thing three ways
+test sum(ints(shelf)) == 15
+test shelf |> ints |> sum == 15
+test (shelf |> ints |> sum) == sum(ints(shelf))
+# ANCHOR_END: same
+
+# ANCHOR: args
+# the left side becomes the first argument
+test [3, 1, 2] |> take(2) == take([3, 1, 2], 2)
+test "a-b-c" |> split("-") |> join("+") == "a+b+c"
+# ANCHOR_END: args
+
+# ANCHOR: lines
+total = "3 4 5\n6 6"
+  |> lines
+  |> map(ints)
+  |> map(sum)
+  |> sum
+
+test total == 24
+# ANCHOR_END: lines
+
+# ANCHOR: steps
+# when a pipeline gets long, name the stages instead
+fn main(input) {
+  shelves = input |> lines |> map(ints)
+  heavy = shelves |> filter { sum(it) > 12 }
+  len(heavy)
+}
+
+test main("3 4 5\n10 2 3\n6 6") == 1
+# ANCHOR_END: steps

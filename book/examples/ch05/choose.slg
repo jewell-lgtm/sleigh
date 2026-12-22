@@ -1,0 +1,78 @@
+# the same jobs with and without a loop
+
+# ANCHOR: collect
+fn squaresLoop(n) {
+  var out = []
+  for i in 1..n {
+    if i % 3 != 0 { out += [i * i] }
+  }
+  out
+}
+
+fn squares(n) = [i * i for i in 1..n if i % 3 != 0]
+
+test squaresLoop(7) == [1, 4, 16, 25, 49]
+test squares(7) == squaresLoop(7)
+# ANCHOR_END: collect
+
+# ANCHOR: steps
+# moss: each day every grown patch seeds two fresh ones, and fresh patches become grown
+fn day((fresh, grown)) = (grown * 2, fresh + grown)
+
+fn mossLoop(days) {
+  var state = (1, 0)
+  for d in 1..days {
+    state = day(state)
+  }
+  sum(state)
+}
+
+fn moss(days) = iterate((1, 0), day) |> nth(days) |> sum
+
+test mossLoop(10) == 683
+test moss(10) == mossLoop(10)
+# ANCHOR_END: steps
+
+# ANCHOR: until
+fn melt(length) {
+  var left = length
+  var hours = 0
+  while left > 0 {
+    left -= sum(digits(left))
+    hours += 1
+  }
+  hours
+}
+
+fn meltLazy(length) {
+  (_, hours) = iterate((length, 0)) { left, hours => (left - sum(digits(left)), hours + 1) }
+    |> find { left, hours => left <= 0 }
+  hours
+}
+
+test melt(100) == 11
+test meltLazy(100) == melt(100)
+# ANCHOR_END: until
+
+# ANCHOR: tree
+type Crate = Toy(int) | Pack(Crate, Crate)
+
+fn toys(Toy(w)) = [w]
+fn toys(Pack(a, b)) = toys(a) + toys(b)
+
+fn toysLoop(crate) {
+  var todo = [crate]
+  var out = []
+  while len(todo) > 0 {
+    match pop(todo) {
+      case Toy(w) => push(out, w)
+      case Pack(a, b) => push(todo, b, a)
+    }
+  }
+  out
+}
+
+nested = Pack(Toy(4), Pack(Pack(Toy(2), Toy(7)), Toy(3)))
+test toys(nested) == [4, 2, 7, 3]
+test toysLoop(nested) == toys(nested)
+# ANCHOR_END: tree

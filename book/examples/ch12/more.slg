@@ -1,0 +1,80 @@
+# interval DP, maps of counts, sets as state, and getting the choices back
+
+# ANCHOR: interval
+# a row of snowballs. rolling two neighbours into one costs their combined weight.
+# the cheapest way to end with a single ball, for the balls from i to j
+memo fn roll(ws, i, j) {
+  if i == j { return 0 }
+  sum(slice(ws, i, j + 1)) + min([roll(ws, i, k) + roll(ws, k + 1, j) for k in i..<j])
+}
+
+test roll([4, 1, 1, 4], 0, 3) == 18        # the two 1s first, then either 4
+test roll([3, 5], 0, 1) == 8
+test roll(list(1..25), 0, 24) == 1435
+# ANCHOR_END: interval
+
+# ANCHOR: tally
+# add up counts that share a key: [("a", 2), ("b", 1), ("a", 5)] gives ["a": 7, "b": 1]
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+
+test tally([("a", 2), ("b", 1), ("a", 5)]) == ["a": 7, "b": 1]
+# ANCHOR_END: tally
+
+# ANCHOR: peal
+# peals of n strokes on the given bells in which no bell sounds three times running.
+# the state is (the last bell, how many times it has just sounded)
+fn strike(states, bells) = tally([
+  (if b == last { (b, run + 1) } else { (b, 1) }, n)
+  for ((last, run), n) in states
+  for b in bells
+  if b != last || run < 2
+])
+
+fn peals(n, bells) = iterate([('-', 0): 1]) { strike(it, bells) } |> nth(n) |> values |> sum
+
+test strike([('-', 0): 1], "ab") == [('a', 1): 1, ('b', 1): 1]
+test peals(3, "ab") == 6                   # all 8 except aaa and bbb
+test peals(4, "ab") == 10
+test peals(40, "abc") == 340831928248172544
+# ANCHOR_END: peal
+
+# ANCHOR: tour
+# the shortest walk that starts at stop `at` and visits every stop in `left`.
+# far[a][b] is the distance from a to b
+memo fn tour(far, at, left) {
+  if len(left) == 0 { return 0 }
+  min([far[at][next] + tour(far, next, left - #[next]) for next in left])
+}
+
+far = [[0, 4, 9, 3],
+       [4, 0, 2, 7],
+       [9, 2, 0, 5],
+       [3, 7, 5, 0]]
+
+test tour(far, 0, #[1, 2, 3]) == 10        # 0 -> 3 -> 2 -> 1
+test tour(far, 1, #[]) == 0
+# ANCHOR_END: tour
+
+# ANCHOR: bits
+# the same with the set packed into an int: bit n is 1 while stop n is still to visit
+memo fn tourBits(far, at, left) {
+  if left == 0 { return 0 }
+  min([far[at][n] + tourBits(far, n, left ^ (1 << n)) for n in 0..<len(far) if (left & (1 << n)) != 0])
+}
+
+test tourBits(far, 0, 14) == 10            # 14 is binary 1110: stops 1, 2 and 3
+# ANCHOR_END: bits
+
+# ANCHOR: choice
+# the market stalls again, returning (best takings, the stalls picked)
+memo fn pick([], at) = (0, [])
+memo fn pick([x], at) = (x, [at])
+memo fn pick([x, y, ...rest], at) {
+  (skipped, without) = pick([y] + rest, at + 1)
+  (taken, with) = pick(rest, at + 2)
+  max((skipped, without), (taken + x, [at] + with))
+}
+
+test pick([6, 7, 1, 3, 8, 2, 4], 0) == (19, [1, 4, 6])      # 7 + 8 + 4; so is 6 + 1 + 8 + 4, and max broke the tie
+test pick([5, 9, 5], 0) == (10, [0, 2])
+# ANCHOR_END: choice

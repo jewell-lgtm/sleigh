@@ -1,0 +1,102 @@
+# Chapter 17 exercise answers.
+
+fn fact(n) = product(1..n)
+fn choose(n, k) = if k < 0 || k > n { 0 } else { product((n - k + 1)..n) // fact(k) }
+
+# ANCHOR: ex1
+# hands of `size` cards with no two of the same rank: choose the ranks, then a suit for each
+fn noPair(ranks, suits, size) = choose(ranks, size) * pow(suits, size)
+
+# brute force on a small deck: 5 ranks, 2 suits, hands of 3
+deck = [(r, s) for r in 1..5 for s in 1..2]
+fn distinctRanks(hand) = len(#[r for (r, s) in hand]) == len(hand)
+test count(combinations(deck, 3), distinctRanks) == noPair(5, 2, 3)
+test noPair(5, 2, 3) == 80
+test noPair(13, 4, 5) == 1_317_888
+test choose(52, 5) == 2_598_960                 # so about half of all hands
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn parse(text) {
+  var dist = [:]
+  for line in lines(text) {
+    (a, b, d) = match line {
+      case "{a:word}-{b:word} {d:int}" => (a, b, d)
+    }
+    dist[(a, b)] = d
+    dist[(b, a)] = d
+  }
+  dist
+}
+
+# a one-way walk: no return leg, and any place may come first
+fn walk(dist, order) = sum([dist[(a, b)] for (a, b) in zip(order, drop(order, 1))])
+
+fn shortestWalk(text) {
+  dist = parse(text)
+  permutations(#[a for ((a, b), d) in dist])
+    |> filter { it[0] < it[-1] }                # a walk and its reverse are equally long
+    |> map(walk(dist, _))
+    |> min
+}
+
+example = "Forge-Mill 4
+Forge-Barn 7
+Forge-Pond 3
+Forge-Inn 8
+Mill-Barn 2
+Mill-Pond 6
+Mill-Inn 5
+Barn-Pond 5
+Barn-Inn 1
+Pond-Inn 9"
+test walk(parse(example), ["Pond", "Forge", "Mill", "Barn", "Inn"]) == 10
+test shortestWalk(example) == 10
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+# the fewest weights that balance the parcel, or () when nothing does
+fn fewest(need, ws) {
+  if need == 0 { return 0 }
+  if abs(need) > sum(ws) { return () }
+  w = ws[0]
+  rest = drop(ws, 1)
+  with = [fewest(need - w, rest), fewest(need + w, rest)] |> filter { it != () } |> map(_ + 1)
+  without = [fewest(need, rest)] |> filter { it != () }
+  options = with + without
+  if len(options) == 0 { () } else { min(options) }
+}
+test fewest(5, [1, 3, 9]) == 3
+test fewest(6, [4, 4, 2]) == 2
+test fewest(9, [1, 3, 9]) == 1
+test fewest(0, [1, 3, 9]) == 0
+test fewest(7, [2, 4, 8]) == ()
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# ways to take one number from each of four lists so that they total `target`
+fn fourWays(a, b, c, d, target) {
+  left = counts([x + y for x in a for y in b])
+  [get(left, target - x - y) or(0) for x in c for y in d] |> sum
+}
+
+a = [1, 2, 3]
+b = [10, 20]
+c = [5, 6]
+d = [100, 99]
+slow = len([1 for w in a for x in b for y in c for z in d if w + x + y + z == 118])
+test fourWays(a, b, c, d, 118) == slow
+test fourWays(a, b, c, d, 118) == 3
+test fourWays(list(1..60), list(1..60), list(1..60), list(1..60), 30) == choose(29, 3)    # stars and bars
+# ANCHOR_END: ex4
+
+# ANCHOR: ex5
+# split the guests into two tables of equal size; the tables have no names
+fn tables(guests) {
+  half = len(guests) // 2
+  #[sort([t, sort(list(set(guests) - set(t)))]) for t in combinations(guests, half)]
+}
+test tables(["a", "b", "c", "d"]) == #[[["a", "b"], ["c", "d"]], [["a", "c"], ["b", "d"]], [["a", "d"], ["b", "c"]]]
+test len(tables(list(1..6))) == choose(6, 3) // 2
+test len(tables(list(1..10))) == 126
+# ANCHOR_END: ex5

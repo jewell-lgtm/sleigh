@@ -1,0 +1,49 @@
+# the Chinese remainder theorem, three ways
+
+# ANCHOR: sieve
+# pairs of (remainder, modulus). Step t by the lcm of the moduli already satisfied.
+fn sieveCrt(pairs) {
+  var t = 0
+  var step = 1
+  for (r, m) in pairs {
+    while t % m != r { t += step }
+    step = lcm(step, m)
+  }
+  (t, step)
+}
+
+test sieveCrt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+# moduli that share a factor are fine, as long as an answer exists
+test sieveCrt([(2, 4), (4, 6)]) == (10, 12)
+# ANCHOR_END: sieve
+
+# ANCHOR: formula
+# merge x % m1 == r1 and x % m2 == r2 into one congruence mod m1 * m2
+fn merge2((r1, m1), (r2, m2)) {
+  k = (r2 - r1) * inverse(m1) mod(m2) % m2
+  (r1 + m1 * k, m1 * m2)
+}
+
+fn myCrt(pairs) = pairs |> reduce(merge2)
+
+test merge2((2, 3), (3, 5)) == (8, 15)
+test myCrt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+# ANCHOR_END: formula
+
+# ANCHOR: builtin
+test crt([(2, 3), (3, 5), (2, 7)]) == (23, 105)
+
+big = [(1, 1_000_000_007), (2, 998_244_353), (3, 1_000_000_009)]
+(x, m) = crt(big)
+test m == 1_000_000_007 * 998_244_353 * 1_000_000_009
+test all(big) { r, n => x % n == r }
+# ANCHOR_END: builtin
+
+# ANCHOR: after
+# the first solution at or after `from`
+fn firstAtOrAfter((r, m), from) = from + (r - from) % m
+
+test firstAtOrAfter((23, 105), 0) == 23
+test firstAtOrAfter((23, 105), 24) == 128
+test firstAtOrAfter((23, 105), 128) == 128
+# ANCHOR_END: after

@@ -1,0 +1,192 @@
+# a catalogue of input shapes
+
+# ---------- numbers ----------
+
+# ANCHOR: ints
+depths = "14
+-3
+27"
+
+test ints(depths) == [14, -3, 27]
+test ints("x=3, y=-14 (range 250)") == [3, -14, 250]
+# ANCHOR_END: ints
+
+# ANCHOR: rows
+readings = "12 -4 7
+3 3 -9
+40 1 2"
+
+test readings |> lines |> map(ints) == [[12, -4, 7], [3, 3, -9], [40, 1, 2]]
+test readings |> lines |> map(ints) |> map(sum) == [15, -3, 43]
+# ANCHOR_END: rows
+
+# ANCHOR: tuple
+test "a line of known length, bound by name" {
+  (width, height) = tuple(ints("crate 12 by 30"))
+  width * height == 360
+}
+# ANCHOR_END: tuple
+
+# ANCHOR: dash
+test ints("bays 3-5") == [3, -5]
+test matches("bays 3-5", "\d+") == [3, 5]
+test (match "bays 3-5" { case "bays {lo}-{hi}" => (lo, hi) }) == (3, 5)
+# ANCHOR_END: dash
+
+# ---------- columns ----------
+
+# ANCHOR: words
+timber = "elm   12  4
+oak    7  9
+fir   30  1"
+
+fn plank([name, count, grade]) = (name, int(count), int(grade))
+
+test timber |> lines |> map(words) |> map(plank) == [("elm", 12, 4), ("oak", 7, 9), ("fir", 30, 1)]
+# ANCHOR_END: words
+
+# ANCHOR: transpose
+test timber |> lines |> map(ints) |> transpose == [[12, 7, 30], [4, 9, 1]]
+
+fn columns(text) = text |> lines |> map(ints) |> transpose
+
+test "columns bind by position" {
+  [qty, grades] = columns(timber)
+  sum(qty) == 49 && max(grades) == 9
+}
+# ANCHOR_END: transpose
+
+# ANCHOR: vertical
+banner = "SFG
+LIL
+ERO
+DSW"
+
+test banner |> lines |> transpose |> map(join) == ["SLED", "FIRS", "GLOW"]
+# ANCHOR_END: vertical
+
+# ---------- blocks ----------
+
+# ANCHOR: paragraphs
+sacks = "4
+11
+
+7
+
+2
+2
+9"
+
+test paragraphs(sacks) == ["4\n11", "7", "2\n2\n9"]
+test paragraphs(sacks) |> map(ints) == [[4, 11], [7], [2, 2, 9]]
+test paragraphs(sacks) |> map(ints) |> map(sum) |> max == 15
+# ANCHOR_END: paragraphs
+
+# ANCHOR: header
+chimes = "bells: 3 5 8
+
+ding dong ding
+dong dong
+ding"
+
+fn parseChimes(text) {
+  [head, body] = paragraphs(text)
+  (ints(head), body |> lines |> map(words))
+}
+
+test parseChimes(chimes) == ([3, 5, 8], [["ding", "dong", "ding"], ["dong", "dong"], ["ding"]])
+# ANCHOR_END: header
+
+# ---------- records ----------
+
+# ANCHOR: records
+roster = "name=Tinsel bench=4 years=212
+name=Holly years=31
+bench=9 name=Pip"
+
+fn record(line) = [key: value for (key, value) in matches(line, "(\w+)=(\w+)")]
+
+test record("name=Holly years=31") == ["name": "Holly", "years": 31]
+test roster |> lines |> map(record) |> map { get(it, "bench") or(0) } == [4, 0, 9]
+test roster |> lines |> map(record) |> filter { "years" in it } |> map { it["name"] } == ["Tinsel", "Holly"]
+# ANCHOR_END: records
+
+# ANCHOR: multiline
+cards = "name=Tinsel
+bench=4 years=212
+
+name=Holly years=31"
+
+test paragraphs(cards) |> map(record) |> map(len) == [3, 2]
+# ANCHOR_END: multiline
+
+# ---------- one-line instruction formats ----------
+
+# ANCHOR: instr
+type Move = Lift(int, str) | Slide(str, str) | Wait
+
+fn move(line) = match line {
+  case "lift {n:int} onto {shelf:word}"   => Lift(n, shelf)
+  case "slide {from:word} to {to:word}"   => Slide(from, to)
+  case "wait"                             => Wait
+}
+
+test "lift 3 onto top\nwait\nslide top to low" |> lines |> map(move) == [Lift(3, "top"), Wait, Slide("top", "low")]
+# ANCHOR_END: instr
+
+# ANCHOR: split
+fn route(line) = match line {
+  case "{from:word} -> {to:str}" => (from, split(to, ", "))
+}
+
+trails = "lodge -> mill, pond
+mill -> pond
+pond -> lodge, mill, peak"
+
+test route("mill -> pond") == ("mill", ["pond"])
+test [from: to for (from, to) in trails |> lines |> map(route)]["pond"] == ["lodge", "mill", "peak"]
+test "9,4,12" |> split(",") |> map(int) == [9, 4, 12]
+test split("a, b,c", ",") == ["a", " b", "c"]
+# ANCHOR_END: split
+
+# ---------- scattered tokens ----------
+
+# ANCHOR: matches
+note = "turn 3 left, then 12 right; ignore 7 up, turn 1 left"
+
+test matches(note, "\d+") == [3, 12, 7, 1]
+test matches(note, "(\d+) (left|right)") == [(3, "left"), (12, "right"), (1, "left")]
+test matches(note, "(\d+) left") == [3, 1]
+test matches("AX-17 bq-2 ZZ-340", "[A-Z]+-\d+") == ["AX-17", "ZZ-340"]
+test matches("no numbers here", "\d+") == []
+# ANCHOR_END: matches
+
+# ---------- grids, digits, bases ----------
+
+# ANCHOR: grid
+yard = "#.S
+..#"
+
+test grid(yard)[(0, 2)] == 'S'
+test len(grid(yard)) == 6
+# ANCHOR_END: grid
+
+# ANCHOR: digits
+test digits(90417) == [9, 0, 4, 1, 7]
+test digits("90417") == [9, 0, 4, 1, 7]
+test "301\n225" |> lines |> map(digits) == [[3, 0, 1], [2, 2, 5]]
+test int('7') == 7
+test int(" 42 ") == 42
+# ANCHOR_END: digits
+
+# ANCHOR: base
+test int("1011") base(2) == 11
+test int("ff") base(16) == 255
+test base(11, 2) == "1011"
+test base(255, 16) == "ff"
+
+fn lamps(row) = int(row |> replace("#") with("1") |> replace(".") with("0")) base(2)
+
+test lamps("#.##") == 11
+test "#.##\n..#." |> lines |> map(lamps) == [11, 2]
+# ANCHOR_END: base

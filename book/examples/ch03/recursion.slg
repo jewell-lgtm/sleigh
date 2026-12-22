@@ -1,0 +1,46 @@
+# ANCHOR: number
+# how many times can a ribbon of length n be cut in half before a piece is shorter than 2?
+fn cuts(n) if n < 2 = 0
+fn cuts(n) = 1 + cuts(n // 2)
+
+test cuts(1) == 0
+test cuts(40) == 5                # 40, 20, 10, 5, 2, 1
+test cuts(1e30) == 99
+# ANCHOR_END: number
+
+# ANCHOR: list
+# a list is either empty, or a first item and the rest
+fn total([]) = 0
+fn total([x, ...rest]) = x + total(rest)
+
+fn longest([]) = 0
+fn longest([word, ...rest]) = max(len(word), longest(rest))
+
+test total([4, 5, 6]) == 15
+test longest(["fir", "holly", "ivy"]) == 5
+# ANCHOR_END: list
+
+# ANCHOR: nested
+# a parcel is a weight, or a box of parcels; each box adds 2 for its wrapping
+fn weigh(n: int) = n
+fn weigh(box: list) = 2 + sum(map(box, weigh))
+
+test weigh(7) == 7
+test weigh([1, 2]) == 5
+test weigh([3, [4, [1, 2]], 5]) == 21
+# ANCHOR_END: nested
+
+# ANCHOR: accumulate
+# carrying the answer along in a parameter
+fn countdown(0, said) = said + ["lift off"]
+fn countdown(n, said) = countdown(n - 1, said + [str(n)])
+
+test countdown(3, []) == ["3", "2", "1", "lift off"]
+# ANCHOR_END: accumulate
+
+# ANCHOR: deep
+fn depth(0) = 0
+fn depth(n) = 1 + depth(n - 1)
+
+test depth(50_000) == 50_000      # fine; the limit is 400,000 calls deep
+# ANCHOR_END: deep

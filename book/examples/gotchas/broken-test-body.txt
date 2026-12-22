@@ -1,0 +1,5 @@
+test "sums" {
+  xs = [1, 2, 3]
+  sum(xs)
+}
+test len([1, 2])

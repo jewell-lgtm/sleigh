@@ -1,0 +1,70 @@
+# modular arithmetic: small numbers, big powers, division
+
+# ANCHOR: gates
+# A tally starts at `start`. Each round it becomes tally * tally + 3, and every gate whose
+# number divides the new tally clicks. How many clicks after `rounds` rounds?
+fn clicks(start, gates, rounds) = clicksMod(start, gates, rounds, 0)
+
+fn clicksMod(start, gates, rounds, m) {
+  var tally = start
+  var total = 0
+  for _ in 1..rounds {
+    tally = tally * tally + 3
+    if m > 0 { tally = tally % m }
+    total += count(gates) { tally % it == 0 }
+  }
+  total
+}
+
+gates = [7, 11, 13]
+
+# exact for a few rounds: the tally doubles in length every round
+test clicks(2, gates, 12) == 7
+# reduced mod lcm(7, 11, 13) = 1001: same answers, tiny numbers
+test clicksMod(2, gates, 12, 1001) == 7
+test clicksMod(2, gates, 5000, gates |> reduce(lcm)) == 2667
+# ANCHOR_END: gates
+
+# ANCHOR: powmod
+# square-and-multiply: one squaring per bit of e
+fn powMod(b, 0, m) = 1 % m
+fn powMod(b, e, m) {
+  half = powMod(b, e // 2, m)
+  if e % 2 == 0 { half * half % m } else { half * half * b % m }
+}
+
+test powMod(3, 200, 1000) == pow(3, 200) % 1000
+test powMod(7, pow(10, 30), 1_000_000_007) == pow(7, pow(10, 30)) mod(1_000_000_007)
+test pow(2, pow(10, 30)) mod(pow(10, 10)) == 1787109376
+# ANCHOR_END: powmod
+
+# ANCHOR: inverse
+test inverse(3) mod(7) == 5 && 3 * 5 % 7 == 1
+
+# "divide by 3" mod 7: multiply by the inverse
+test 6 * inverse(3) mod(7) % 7 == 2
+
+# for a prime modulus, Fermat gives the same inverse as a power
+p = 1_000_000_007
+test inverse(123456) mod(p) == pow(123456, p - 2) mod(p)
+# ANCHOR_END: inverse
+
+# ANCHOR: egcd
+# (g, x, y) with a * x + b * y == g == gcd(a, b)
+fn egcd(a, 0) = (a, 1, 0)
+fn egcd(a, b) {
+  (g, x, y) = egcd(b, a % b)
+  (g, y, x - (a // b) * y)
+}
+
+fn myInverse(a, m) {
+  (g, x, _) = egcd(a % m, m)
+  if g != 1 { return () }
+  x % m
+}
+
+test egcd(240, 46) == (2, -9, 47) && 240 * -9 + 46 * 47 == 2
+test myInverse(3, 7) == 5
+test myInverse(4, 6) == ()
+test all(1..<101) { myInverse(it, 101) == inverse(it) mod(101) }
+# ANCHOR_END: egcd

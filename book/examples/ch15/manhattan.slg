@@ -1,0 +1,38 @@
+# manhattan geometry: diamonds, and turning them into squares
+
+# ANCHOR: diamond
+# lattice points within manhattan distance r of a point: 1 + 4 * (1 + 2 + ... + r)
+fn diamondSize(r) = 2 * r * (r + 1) + 1
+
+test diamondSize(2) == count([(x, y) for x in -2..2 for y in -2..2]) { manhattan(it) <= 2 }
+test diamondSize(1_000_000_000) == 2000000002000000001
+# ANCHOR_END: diamond
+
+# ANCHOR: rotate
+# rotate by 45 degrees (and stretch): manhattan distance becomes the larger of |du| and |dv|
+fn rot((x, y)) = (x + y, x - y)
+fn unrot((u, v)) = ((u + v) / 2, (u - v) / 2)
+
+fn chebyshev((a, b), (c, d)) = max([abs(a - c), abs(b - d)])
+
+test rot((3, 1)) == (4, 2) && unrot((4, 2)) == (3, 1)
+test all(pairs([(0, 0), (3, 1), (-2, 5), (4, -4), (1, 1)])) { p, q => manhattan(p, q) == chebyshev(rot(p), rot(q)) }
+# ANCHOR_END: rotate
+
+# ANCHOR: overlap
+# a diamond (centre, radius) is the square u in ulo..uhi, v in vlo..vhi after rotating
+fn square((c, r)) {
+  (u, v) = rot(c)
+  ((u - r, u + r), (v - r, v + r))
+}
+
+# do two diamonds share any point of the plane?
+fn touch(a, b) {
+  ((ulo, uhi), (vlo, vhi)) = square(a)
+  ((ulo2, uhi2), (vlo2, vhi2)) = square(b)
+  max([ulo, ulo2]) <= min([uhi, uhi2]) && max([vlo, vlo2]) <= min([vhi, vhi2])
+}
+
+test touch(((0, 0), 2), ((3, 1), 2)) && !touch(((0, 0), 2), ((3, 3), 3 / 2))
+test touch(((0, 0), 2), ((3, 1), 2)) == (manhattan((0, 0), (3, 1)) <= 2 + 2)
+# ANCHOR_END: overlap

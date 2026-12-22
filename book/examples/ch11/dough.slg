@@ -1,0 +1,37 @@
+# Puzzle: proving dough
+
+# ANCHOR: rule
+# what one ball of dough turns into after an hour
+fn prove(w) if w % 3 == 0 = [w // 3, w // 3, w // 3]
+fn prove(w) if w % 2 == 0 = [w // 2, w // 2 + 1]
+fn prove(w) = [w + 1]
+
+test prove(12) == [4, 4, 4]
+test prove(4) == [2, 3]
+test prove(7) == [8]
+# ANCHOR_END: rule
+
+# ANCHOR: brute
+fn shelf(balls, hours) = iterate(balls) { flatMap(it, prove) } |> nth(hours)
+
+test shelf([7, 12], 1) == [8, 4, 4, 4]
+test shelf([7, 12], 2) == [4, 5, 2, 3, 2, 3, 2, 3]
+test len(shelf([7, 12], 10)) == 490
+# ANCHOR_END: brute
+
+# ANCHOR: count
+# how many balls does one ball of weight w become after this many hours?
+memo fn balls(w, 0) = 1
+memo fn balls(w, hours) = sum([balls(v, hours - 1) for v in prove(w)])
+
+fn main(input) = ints(input) |> map(balls(_, 60)) |> sum
+
+test balls(7, 2) == 2
+test balls(7, 10) + balls(12, 10) == 490
+test main("7 12") == 13792494940835
+# ANCHOR_END: count
+
+# ANCHOR: distinct
+# the weights that ever turn up, starting from 7 and 12: a short list
+test floodfill(7, prove) + floodfill(12, prove) == #[1, 2, 3, 4, 5, 6, 7, 8, 12]
+# ANCHOR_END: distinct

@@ -1,0 +1,74 @@
+# Chapter 13 answers
+
+# ANCHOR: ex1
+# the first state to be seen twice is the one where the loop begins,
+# and it turns up again one period later
+fn firstRepeat(start, step) {
+  (lead, period) = cycle(iterate(start, step))
+  (lead + period, iterate(start, step) |> nth(lead))
+}
+
+fn churn(n) = (n * n + 14) % 1009
+
+test firstRepeat(3, churn) == (33, 974)
+test iterate(3, churn) |> nth(33) == 974
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+fn tally(pairs) = fold(pairs) from([:]) { m, (k, n) => merge(m, [k: n]) with { x, y => x + y } }
+
+# a hare is ("leveret", 0) or ("adult", age in months); adults die at the end of their 6th month
+fn month(("leveret", _)) = [("adult", 1)]
+fn month(("adult", 6)) = [("leveret", 0)]
+fn month(("adult", age)) = [("adult", age + 1), ("leveret", 0)]
+
+fn step(pop) = tally([(next, n) for (kind, n) in pop for next in month(kind)])
+
+fn hares(months) = iterate([("leveret", 0): 1], step) |> nth(months) |> values |> sum
+
+test hares(1) == 1
+test hares(3) == 3
+test hares(8) == 32
+test hares(120) == 1155419755424886679850431
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn lit(ch) = if ch == '#' { 1 } else { 0 }
+fn glow('#', 1) = '#'
+fn glow('.', 1) = '#'
+fn glow('.', 2) = '#'
+fn glow(ch, near) = '.'
+fn minute(ring) {
+  n = len(ring)
+  join([glow(ring[i], lit(ring[i - 1]) + lit(ring[(i + 1) % n])) for i in 0..<n])
+}
+
+# the first minute at which the ring looks as it does at `minutes`
+fn firstLike(ring, minutes) {
+  (lead, period) = cycle(iterate(ring, minute))
+  if minutes < lead { minutes } else { lead + (minutes - lead) % period }
+}
+
+test firstLike("##.#...#.....", 3) == 3
+test firstLike("##.#...#.....", 1e12) == 8
+test iterate("##.#...#.....", minute) |> nth(8) == iterate("##.#...#.....", minute) |> nth(1e12)
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# parcels arrive in order with their wrapping times; a free elf takes the next one.
+# the heap holds (time this elf is next free, elf)
+fn wrapUp(times, elves) {
+  var free = heap([(0, e) for e in 0..<elves])
+  var done = 0
+  for t in times {
+    (at, e) = pop(free)
+    done = max(done, at + t)
+    push(free, (at + t, e))
+  }
+  done
+}
+
+test wrapUp([5, 3, 4, 2], 2) == 7
+test wrapUp([5, 3, 4, 2], 1) == 14
+test wrapUp([5, 3, 4, 2], 9) == 5
+# ANCHOR_END: ex4

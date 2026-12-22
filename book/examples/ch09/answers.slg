@@ -1,0 +1,95 @@
+# Chapter 9: answers to the exercises
+
+runs = [
+  "summit": ["ridge", "bowl"],
+  "ridge": ["bowl", "glade"],
+  "bowl": ["glade", "gully"],
+  "glade": ["lodge"],
+  "gully": ["lodge"],
+  "lodge": [],
+]
+
+# ANCHOR: ex1
+memo fn ways(n, goal) = if n == goal { 1 } else { sum([ways(m, goal) for m in runs[n]]) }
+
+fn avoiding(from, to, skip) = ways(from, to) - ways(from, skip) * ways(skip, to)
+
+test avoiding("summit", "lodge", "bowl") == 1
+test avoiding("summit", "lodge", "gully") == 3
+# ANCHOR_END: ex1
+
+trails = [
+  "lodge": [("pine", 4), ("tarn", 7)],
+  "pine": [("lodge", 4), ("tarn", 2), ("crag", 6)],
+  "tarn": [("lodge", 7), ("pine", 2), ("crag", 3), ("ford", 5)],
+  "crag": [("pine", 6), ("tarn", 3), ("ford", 8)],
+  "ford": [("tarn", 5), ("crag", 8), ("mill", 1)],
+  "mill": [("ford", 1)],
+]
+
+# ANCHOR: ex2
+fn loop(home, hut, seen) {
+  var best = ()
+  for (next, km) in trails[hut] {
+    if next == home && len(seen) > 2 {
+      best = if best == () { km } else { max(best, km) }
+    } else if next !in seen {
+      rest = loop(home, next, seen + #[next])
+      if rest != () {
+        best = if best == () { km + rest } else { max(best, km + rest) }
+      }
+    }
+  }
+  best
+}
+
+test loop("lodge", "lodge", #["lodge"]) == 30
+test loop("mill", "mill", #["mill"]) == ()
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+fn buildOrder(needs) {
+  var waiting = [n: len(deps) for (n, deps) in needs]
+  var unlocks = [n: [] for n in keys(needs)]
+  for (n, deps) in needs {
+    for d in deps { unlocks[d] += [n] }
+  }
+  var ready = heap([n for (n, k) in waiting if k == 0])
+  var order = []
+  while len(ready) > 0 {
+    n = pop(ready)
+    order += [n]
+    for m in unlocks[n] {
+      waiting[m] -= 1
+      if waiting[m] == 0 { push(ready, m) }
+    }
+  }
+  if len(order) == len(needs) { order } else { () }
+}
+
+test buildOrder(["b": ["a"], "a": [], "c": ["a"]]) == ["a", "b", "c"]
+test buildOrder(["b": ["a"], "a": ["c"], "c": ["b"], "d": []]) == ()
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+var looked = 0
+
+fn pick(weights, room) {
+  looked += 1
+  if room == 0 { return [] }
+  if len(weights) == 0 || sum(weights) < room { return () }
+  w = weights[0]
+  rest = weights[1..]
+  if w <= room {
+    found = pick(rest, room - w)
+    if found != () { return [w] + found }
+  }
+  pick(rest, room)
+}
+
+fn load(weights, room) = pick(reverse(sort(weights)), room)
+
+test load([3, 9, 14, 5, 8, 11, 2], 30) == [14, 11, 5]
+test load([3, 9, 14], 13) == ()
+test looked < 30
+# ANCHOR_END: ex4

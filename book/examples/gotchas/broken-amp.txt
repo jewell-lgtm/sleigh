@@ -1,0 +1,4 @@
+fn main() {
+  flags = 6
+  if flags & 4 != 0 { "set" } else { "clear" }
+}

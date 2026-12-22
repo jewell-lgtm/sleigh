@@ -1,0 +1,72 @@
+# The milk float: turning costs, so the direction is part of the state
+
+# ANCHOR: input
+example = "#########
+#.....#.#
+#.###.#.#
+#.#E..#.#
+#.###.#.#
+#D......#
+#########"
+# ANCHOR_END: input
+
+# ANCHOR: moves
+fn moves(g, (p, d)) {
+  turns = [((p, turnRight(d)), 2), ((p, turnLeft(d)), 5)]
+  if g[p + d] == '#' { turns } else { turns + [((p + d, d), 1)] }
+}
+
+test moves(grid(example), ((5, 1), north)) == [(((5, 1), east), 2), (((5, 1), west), 5), (((4, 1), north), 1)]
+test moves(grid(example), ((5, 1), west)) == [(((5, 1), north), 2), (((5, 1), south), 5)]
+# ANCHOR_END: moves
+
+# ANCHOR: solve
+fn main(input) {
+  g = grid(input)
+  goal = locate(g, 'E')
+  dijkstra((locate(g, 'D'), north)) to { p, d => p == goal } { moves(g, it) }
+}
+
+test main(example) == 18
+# ANCHOR_END: solve
+
+# ANCHOR: count
+var expanded = 0
+
+test "how many states did that take?" {
+  g = grid(example)
+  goal = locate(g, 'E')
+  dijkstra((locate(g, 'D'), north)) to { p, d => p == goal } {
+    expanded += 1
+    moves(g, it)
+  }
+  expanded == 80
+}
+# ANCHOR_END: count
+
+# ANCHOR: all
+test "the cost map holds every (cell, direction) pair" {
+  g = grid(example)
+  goal = locate(g, 'E')
+  costs = dijkstra((locate(g, 'D'), north)) { moves(g, it) }
+  arrivals = [d: cost for ((p, d), cost) in costs if p == goal]
+  len(costs) == 96 && arrivals == [north: 20, east: 22, south: 23, west: 18]
+}
+# ANCHOR_END: all
+
+# ANCHOR: route
+fn draw(input) {
+  g = grid(input)
+  goal = locate(g, 'E')
+  (cost, states) = cheapestPath((locate(g, 'D'), north)) to { p, d => p == goal } { moves(g, it) }
+  showGrid(g + [p: 'o' for (p, d) in states])
+}
+
+test draw(example) == "#########
+#ooooo#.#
+#o###o#.#
+#o#ooo#.#
+#o###.#.#
+#o......#
+#########"
+# ANCHOR_END: route

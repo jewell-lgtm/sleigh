@@ -1,0 +1,86 @@
+# lists as stacks and queues, sets and heaps as priority queues
+
+# ANCHOR: stack
+test "a list is a stack" {
+  var pile = []
+  push(pile, "red")
+  push(pile, "green", "blue")
+  top = pop(pile)
+  (top, pile, pile[-1]) == ("blue", ["red", "green"], "green")
+}
+# ANCHOR_END: stack
+
+# ANCHOR: nesting
+# crates nest: "(" opens one, ")" closes the newest open one
+fn deepest(text) {
+  var open = []
+  var best = 0
+  for (i, c) in enumerate(text) {
+    if c == '(' {
+      push(open, i)
+      best = max(best, len(open))
+    } else if c == ')' {
+      if len(open) == 0 { return () }
+      pop(open)
+    }
+  }
+  if len(open) == 0 { best } else { () }
+}
+
+test deepest("(()(()))") == 3
+test deepest("())") == ()
+test deepest("(()") == ()
+# ANCHOR_END: nesting
+
+# ANCHOR: queue
+# elves stand in a ring; the first steps to the back, the next goes home, until one is left
+fn lastElf(n) {
+  var ring = list(1..n)
+  while len(ring) > 1 {
+    push(ring, shift(ring))
+    shift(ring)
+  }
+  ring[0]
+}
+
+test lastElf(5) == 3
+test lastElf(41) == 19
+# ANCHOR_END: queue
+
+# ANCHOR: set
+test "a set hands back its smallest" {
+  var due = #[(9, "paint"), (2, "sand"), (5, "glue")]
+  (when, job) = pop(due)
+  (when, job, len(due), first(due)) == (2, "sand", 2, (5, "glue"))
+}
+# ANCHOR_END: set
+
+# ANCHOR: heap
+test "a heap keeps duplicates" {
+  var q = heap()
+  push(q, (5, "glue"))
+  push(q, (2, "sand"), (5, "glue"))
+  a = pop(q)
+  b = pop(q)
+  c = pop(q)
+  (a, b, c, len(q)) == ((2, "sand"), (5, "glue"), (5, "glue"), 0)
+}
+# ANCHOR_END: heap
+
+# ANCHOR: merge
+# always take the smallest pending number: merging sorted piles
+fn mergeAll(piles) {
+  var q = heap([(pile[0], i, 0) for (i, pile) in enumerate(piles) if len(pile) > 0])
+  var out = []
+  while len(q) > 0 {
+    (value, i, j) = pop(q)
+    out += [value]
+    if j + 1 < len(piles[i]) {
+      push(q, (piles[i][j + 1], i, j + 1))
+    }
+  }
+  out
+}
+
+test mergeAll([[1, 4, 9], [], [2, 3, 10], [5]]) == [1, 2, 3, 4, 5, 9, 10]
+# ANCHOR_END: merge

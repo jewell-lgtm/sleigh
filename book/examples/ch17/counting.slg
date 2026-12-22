@@ -1,0 +1,52 @@
+# Counting without generating: exact, because integers never overflow.
+
+# ANCHOR: fact
+fn fact(n) = product(1..n)
+
+test fact(0) == 1 && fact(5) == 120
+test fact(10) == 3_628_800
+test fact(25) == 15511210043330985984000000
+# ANCHOR_END: fact
+
+# ANCHOR: choose
+# n choose k: the number of ways to pick k things out of n when order does not matter
+fn choose(n, k) = if k < 0 || k > n { 0 } else { product((n - k + 1)..n) // fact(k) }
+
+test choose(5, 2) == 10 && choose(5, 0) == 1 && choose(5, 5) == 1 && choose(3, 7) == 0
+test choose(30, 4) == len(combinations(1..30, 4))
+test choose(52, 5) == 2_598_960
+test choose(100, 50) == 100891344545564193334812497256
+# ANCHOR_END: choose
+
+# ANCHOR: sizes
+test [fact(n) for n in [8, 9, 10, 12]] == [40_320, 362_880, 3_628_800, 479_001_600]
+test [pow(2, n) for n in [10, 20, 30]] == [1024, 1_048_576, 1_073_741_824]
+test len(permutations(1..6)) == fact(6)
+test len(pairs(1..40)) == choose(40, 2)
+# ANCHOR_END: sizes
+
+# ANCHOR: multi
+# orderings of a bag with repeats: ks are the sizes of the groups of equal items
+fn multinomial(ks) = fact(sum(ks)) // product(map(ks, fact))
+
+test multinomial([2, 1]) == 3                               # aab aba baa
+test multinomial(values(counts("sleigh"))) == fact(6)       # all letters differ
+test multinomial(values(counts("bells"))) == 60
+test len(set(permutations("bells"))) == 60                  # the slow way agrees
+# ANCHOR_END: multi
+
+# ANCHOR: bars
+# ways to share n identical sweets among k children, some of whom may get none
+fn share(n, k) = choose(n + k - 1, k - 1)
+
+test share(2, 3) == 6
+test share(5, 3) == len([1 for a in 0..5 for b in 0..5 - a])
+test share(100, 10) == 4263421511271
+# ANCHOR_END: bars
+
+# ANCHOR: paths
+# monotone paths across a grid: choose which of the steps go down
+fn latticePaths(rows, cols) = choose(rows + cols, rows)
+test latticePaths(2, 2) == 6
+test latticePaths(20, 20) == 137846528820
+# ANCHOR_END: paths

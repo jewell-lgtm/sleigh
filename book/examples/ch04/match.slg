@@ -1,0 +1,120 @@
+# match: the first case whose pattern fits wins
+
+# ANCHOR: literal
+fn toll(vehicle) = match vehicle {
+  case "sleigh" => 0
+  case "cart" | "wagon" => 2
+  case _ => 5
+}
+
+test toll("sleigh") == 0
+test toll("wagon") == 2
+test toll("tractor") == 5
+# ANCHOR_END: literal
+
+# ANCHOR: guard
+fn grade(score) = match score {
+  case 100 => "perfect"
+  case n if n >= 60 => "pass"
+  case n if n >= 0 => "fail"
+  case _ => "void"
+}
+
+test [100, 75, 12, -1] |> map(grade) == ["perfect", "pass", "fail", "void"]
+# ANCHOR_END: guard
+
+# ANCHOR: tuple
+fn quadrant(p) = match p {
+  case (0, 0) => "origin"
+  case (0, _) | (_, 0) => "axis"
+  case (x, y) if x * y > 0 => "odd quadrant"
+  case (x, y) => "even quadrant"
+}
+
+test quadrant((0, 0)) == "origin"
+test quadrant((0, 7)) == "axis"
+test quadrant((-2, -5)) == "odd quadrant"
+test quadrant((2, -5)) == "even quadrant"
+# ANCHOR_END: tuple
+
+# ANCHOR: list
+fn shape(xs) = match xs {
+  case [] => "empty"
+  case [x] => "just " + str(x)
+  case [x, y] => "a pair"
+  case [x, y, ...rest] => "starts " + str(x) + ", then " + str(len(rest) + 1) + " more"
+}
+
+test shape([]) == "empty"
+test shape([9]) == "just 9"
+test shape([9, 8]) == "a pair"
+test shape([9, 8, 7, 6]) == "starts 9, then 3 more"
+# ANCHOR_END: list
+
+# ANCHOR: total
+fn total(xs) = match xs {
+  case [] => 0
+  case [x, ...rest] => x + total(rest)
+}
+
+test total([3, 4, 5]) == 12
+# ANCHOR_END: total
+
+# ANCHOR: ctor
+type Parcel = Letter
+            | Box(int, int, int)
+            | Tube(int, int)
+
+fn postage(p) = match p {
+  case Letter => 1
+  case Box(w, h, d) if w * h * d > 100 => 20
+  case Box(_, _, _) | Tube(_, _) => 8
+}
+
+test postage(Letter) == 1
+test postage(Box(10, 10, 10)) == 20
+test postage(Tube(1, 50)) == 8
+# ANCHOR_END: ctor
+
+# ANCHOR: nested
+fn fits(pair) = match pair {
+  case (Letter, _) | (_, Letter) => true
+  case (Tube(r, _), Box(w, h, _)) => 2 * r <= w && 2 * r <= h
+  case [Box(w, _, _), ...others] => w < 5
+  case _ => false
+}
+
+test fits((Letter, Box(1, 1, 1)))
+test fits((Tube(1, 9), Box(2, 3, 9)))
+test !fits((Tube(2, 9), Box(2, 3, 9)))
+test fits([Box(4, 1, 1), Letter, Letter])
+# ANCHOR_END: nested
+
+# ANCHOR: block
+fn label(p) = match p {
+  case Box(w, h, d) => {
+    longest = max(w, h, d)
+    if longest > 50 { "oversize" } else { "box" }
+  }
+  case _ => "small"
+}
+
+test label(Box(3, 80, 2)) == "oversize"
+test label(Letter) == "small"
+# ANCHOR_END: block
+
+# ANCHOR: lambda
+classify = match {
+  case 0 => "none"
+  case 1 => "one"
+  case n if n < 0 => "owed"
+  case _ => "many"
+}
+
+test classify(1) == "one"
+test [0, 5, -2] |> map(classify) == ["none", "many", "owed"]
+test [3, 0, 0, 1] |> map(match {
+  case 0 => "."
+  case _ => "#"
+}) |> join == "#..#"
+# ANCHOR_END: lambda

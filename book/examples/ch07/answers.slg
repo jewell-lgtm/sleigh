@@ -1,0 +1,83 @@
+# Chapter 7: answers to the exercises
+
+# ANCHOR: ex1
+heading = ['N': north, 'E': east, 'S': south, 'W': west]
+
+# one unit vector per cell walked: "E3" is [east, east, east]
+fn unitSteps(word) = match word {
+  case "{d:char}{n:int}" => repeat(heading[d], n)
+}
+
+fn firstCrossing(route) {
+  var seen = #[(0, 0)]
+  var p = (0, 0)
+  for d in flatMap(words(route), unitSteps) {
+    p += d
+    if p in seen { return p }
+    seen += #[p]
+  }
+  ()
+}
+
+test firstCrossing("E4 S2 W2 N5 E9") == (0, 2)
+test firstCrossing("E4 S2 W2") == ()
+test firstCrossing("N2 S1") == (-1, 0)
+# ANCHOR_END: ex1
+
+# ANCHOR: ex2
+pane = "......
+..**..
+.*..*.
+..*...
+......"
+
+fn rule('*', n) = if n in 1..3 { '*' } else { '.' }
+fn rule('.', n) = if n == 2 { '*' } else { '.' }
+
+fn tickWrapped(g) {
+  size = dims(g)
+  [p: rule(ch, len([q for q in neighbors8(p) if g[q % size] == '*'])) for (p, ch) in g]
+}
+
+fn frostWrapped(text) = len(findAll(iterate(grid(text), tickWrapped) |> nth(4), '*'))
+
+test frostWrapped(pane) == 14
+# ANCHOR_END: ex2
+
+# ANCHOR: ex3
+hall = ".....o...
+.o.#.....
+...o.#..o
+.#.......
+.o...o..."
+
+fn beam(g, p, d) = iterate(p + d) { it + d } |> takeWhile { get(g, it) or('#') != '#' }
+
+fn lit(g) = #[q for p in findAll(g, 'o') for d in dirs4 for q in [p] + beam(g, p, d)]
+
+test beam(grid(hall), (2, 3), north) == []
+test len(beam(grid(hall), (2, 3), east)) == 1
+test len(lit(grid(hall))) == 34
+# ANCHOR_END: ex3
+
+# ANCHOR: ex4
+# slide a shape so its top row is row 0 and its leftmost column is column 0
+fn normal(cells) {
+  corner = (min([r for (r, c) in cells]), min([c for (r, c) in cells]))
+  #[p - corner for p in cells]
+}
+
+fn turned(cells) = normal(#[(c, -r) for (r, c) in cells])
+fn mirrored(cells) = normal(#[(r, -c) for (r, c) in cells])
+
+fn orientations(cells) = set(take(iterate(normal(cells), turned), 4) + take(iterate(mirrored(cells), turned), 4))
+
+fn sameShape(a, b) = normal(b) in orientations(a)
+
+ell = #[(0, 0), (1, 0), (2, 0), (2, 1)]
+test sameShape(ell, #[(5, 5), (5, 6), (5, 7), (4, 7)])
+test sameShape(ell, #[(0, 1), (1, 1), (2, 1), (2, 0)])        # the mirror image
+test !sameShape(ell, #[(0, 0), (1, 0), (2, 0), (3, 0)])
+test len(orientations(ell)) == 8
+test len(orientations(#[(0, 0), (0, 1), (1, 0), (1, 1)])) == 1
+# ANCHOR_END: ex4
